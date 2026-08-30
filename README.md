@@ -70,9 +70,9 @@ points for minutes played.
 | Hat-trick (assists) | +15 bonus |
 | Chance created / shot on target / dribble | +1 each |
 | Clean sheet | GK & DEF +4 · MID +1 |
-| Save | +1, plus +1 per 3 saves (GK only) |
+| Save | GK +2 each, plus +1 per 3 saves |
 | Clearance | +0.5 |
-| Ball recovered | +1 |
+| Ball recovered | +1 for outfield players (not GK) |
 | Goal conceded (GK/DEF) | −1 each |
 | Yellow / red card | −1 / −3 |
 | Own goal | −2 |
@@ -140,6 +140,7 @@ team names are reported as warnings rather than failing the run.
 - `/matchday` — points and top performers by gameweek
 - `/players` — every player's score, filterable by gameweek and position
 - `/players/[playerId]` — one player, gameweek by gameweek, with a full points breakdown
+- `/rules` — every scoring action and which positions earn it
 - `/teams/[teamId]` — roster grouped by position with per-player form
 - `/manage` — token-protected: run a matchday sync, set captains, lock them in
 

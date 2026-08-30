@@ -106,10 +106,12 @@ export interface ScoringRulesPayload {
   shotOnTargetPoints: number;
   dribblePoints: number;
   cleanSheetPoints: { GK: number; DEF: number; MID: number; FWD: number };
-  savePoints: number;
+  /** Per position, so a keeper's save is worth more than an outfielder's. */
+  savePoints: { GK: number; DEF: number; MID: number; FWD: number };
   everyNSavesBonus: { n: number; points: number };
   clearancePoints: number;
-  ballRecoveredPoints: number;
+  /** Per position: a keeper collecting the ball is not a defensive action. */
+  ballRecoveredPoints: { GK: number; DEF: number; MID: number; FWD: number };
   penaltySavedPoints: number;
   goalConcededPenalty: number;
   penaltyMissedPenalty: number;

@@ -52,8 +52,8 @@ export function computeMatchPoints(
   if (stat.cleanSheet && rules.cleanSheetPoints[position] !== 0) {
     breakdown.cleanSheet = rules.cleanSheetPoints[position];
   }
-  if (stat.saves > 0) {
-    breakdown.saves = stat.saves * rules.savePoints;
+  if (stat.saves > 0 && rules.savePoints[position] !== 0) {
+    breakdown.saves = stat.saves * rules.savePoints[position];
   }
   if (position === 'GK' && rules.everyNSavesBonus.n > 0) {
     const saveBonusCount = Math.floor(stat.saves / rules.everyNSavesBonus.n);
@@ -64,8 +64,8 @@ export function computeMatchPoints(
   if (stat.clearances > 0) {
     breakdown.clearances = stat.clearances * rules.clearancePoints;
   }
-  if (stat.ballsRecovered > 0) {
-    breakdown.ballsRecovered = stat.ballsRecovered * rules.ballRecoveredPoints;
+  if (stat.ballsRecovered > 0 && rules.ballRecoveredPoints[position] !== 0) {
+    breakdown.ballsRecovered = stat.ballsRecovered * rules.ballRecoveredPoints[position];
   }
   if (stat.penaltiesSaved > 0) {
     breakdown.penaltySaved = stat.penaltiesSaved * rules.penaltySavedPoints;
@@ -115,10 +115,10 @@ export const DEFAULT_SCORING_RULES: ScoringRulesPayload = {
   shotOnTargetPoints: 1,
   dribblePoints: 1,
   cleanSheetPoints: { GK: 4, DEF: 4, MID: 1, FWD: 0 },
-  savePoints: 1,
+  savePoints: { GK: 2, DEF: 0, MID: 0, FWD: 0 },
   everyNSavesBonus: { n: 3, points: 1 },
   clearancePoints: 0.5,
-  ballRecoveredPoints: 1,
+  ballRecoveredPoints: { GK: 0, DEF: 1, MID: 1, FWD: 1 },
   penaltySavedPoints: 5,
   goalConcededPenalty: -1,
   penaltyMissedPenalty: -2,

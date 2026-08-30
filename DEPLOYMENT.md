@@ -16,11 +16,14 @@ day-to-day operation.
 
 ### 1.1 Collect your five environment variables
 
+A paste-ready file has been generated for you (it is gitignored, so it never
+reaches GitHub):
+
 ```bash
-cat .env.local
+cat vercel-env.txt
 ```
 
-You need these five. Keep the terminal open:
+It contains exactly these five, and nothing else:
 
 | Name | Where it comes from |
 |---|---|
@@ -31,6 +34,8 @@ You need these five. Keep the terminal open:
 | `LEAGUE_ADMIN_TOKEN` | the token in your `.env.local` — needed to open `/manage` |
 
 > `PITCH_API_BASE_URL` is optional; it defaults to `https://api.pitchapi.dev`.
+> The old `ADMIN_USERNAME` / `ADMIN_PASSWORD` / `ADMIN_SYNC_TOKEN` in your
+> `.env.local` are leftovers from the deleted admin panel — do not add them.
 
 ### 1.2 Import the repository
 
@@ -45,8 +50,15 @@ You need these five. Keep the terminal open:
 Vercel detects Next.js and fills in Framework, Build Command and Output
 Directory. **Change none of them.**
 
-Open the **Environment Variables** section and add all five from 1.1. For each:
-paste the name, paste the value, click **Add**.
+Leave **Root Directory** as `./`, and leave **Build Command**, **Output
+Directory** and **Install Command** untouched — all three toggles stay off so
+Vercel uses the Next.js defaults.
+
+Open **Environment Variables**. The fastest route is the **paste the .env
+contents** link: click it and paste the whole of `vercel-env.txt` in one go.
+Otherwise add the five keys one at a time with **Add More**.
+
+Leave **Environments** on **Production and Preview**.
 
 > Vercel applies new variables to Production, Preview and Development by
 > default. Leave that alone.

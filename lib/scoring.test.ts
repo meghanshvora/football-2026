@@ -53,9 +53,32 @@ describe('computeMatchPoints', () => {
 
   it('applies floor division for every 3 saves', () => {
     const result = computeMatchPoints({ ...baseStat, saves: 7 }, 'GK', DEFAULT_SCORING_RULES);
-    expect(result.breakdown.saves).toBe(7);
+    expect(result.breakdown.saves).toBe(14); // 7 saves x 2 for a keeper
     expect(result.breakdown.everyNSavesBonus).toBe(2);
-    expect(result.rawPoints).toBe(9);
+    expect(result.rawPoints).toBe(16);
+  });
+
+  it('scores saves only for keepers', () => {
+    expect(computeMatchPoints({ ...baseStat, saves: 3 }, 'GK', DEFAULT_SCORING_RULES).breakdown.saves).toBe(6);
+    for (const pos of ['DEF', 'MID', 'FWD'] as const) {
+      expect(
+        computeMatchPoints({ ...baseStat, saves: 3 }, pos, DEFAULT_SCORING_RULES).breakdown.saves
+      ).toBeUndefined();
+    }
+  });
+
+  it('scores recoveries for every outfield position but not keepers', () => {
+    for (const pos of ['DEF', 'MID', 'FWD'] as const) {
+      expect(
+        computeMatchPoints({ ...baseStat, ballsRecovered: 4 }, pos, DEFAULT_SCORING_RULES).breakdown
+          .ballsRecovered
+      ).toBe(4);
+    }
+    // A keeper collecting the ball is not a defensive action.
+    expect(
+      computeMatchPoints({ ...baseStat, ballsRecovered: 4 }, 'GK', DEFAULT_SCORING_RULES).breakdown
+        .ballsRecovered
+    ).toBeUndefined();
   });
 
   it('restricts the every-3-saves bonus to goalkeepers', () => {
@@ -154,10 +177,10 @@ describe('real Pitch API payloads', () => {
       'GK',
       DEFAULT_SCORING_RULES
     );
-    expect(result.breakdown.saves).toBe(4);
+    expect(result.breakdown.saves).toBe(8); // 4 x 2
     expect(result.breakdown.everyNSavesBonus).toBe(1);
     expect(result.breakdown.cleanSheet).toBe(4);
-    expect(result.rawPoints).toBe(9);
+    expect(result.rawPoints).toBe(13);
   });
 
   it('scores Antonin Kinsky (GK, m_2R0ffv): 0 saves, 2 conceded, no clean sheet', () => {

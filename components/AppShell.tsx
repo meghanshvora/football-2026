@@ -14,6 +14,7 @@ const NAV = [
   { href: '/', label: 'Standings' },
   { href: '/matchday', label: 'Gameweek' },
   { href: '/players', label: 'Players' },
+  { href: '/rules', label: 'Rules' },
   { href: '/manage', label: 'Manage' },
 ];
 
