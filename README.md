@@ -1,0 +1,155 @@
+# Golden Gavel
+
+Fantasy-style scoring webapp for the Golden Gavel Auction League 2026 — a private
+auction league among friends, covering La Liga and Premier League players.
+
+## Stack
+
+- Next.js 14 (App Router) + TypeScript
+- MongoDB (native driver)
+- MUI
+- [Pitch API](https://pitchapi.dev) — unlimited requests on the free plan
+
+## The matchday workflow
+
+After each set of matches, one command does everything:
+
+```bash
+npm run matchday
+```
+
+It pulls every match that has finished and not been ingested, computes points
+per player, back-fills any player who has just become resolvable, and prints
+team standings plus a per-player score breakdown.
+
+```bash
+npm run matchday:dry              # show what would be ingested, write nothing
+npm run matchday -- --round 3     # limit to one gameweek
+npm run matchday -- --force       # re-ingest fixtures already processed
+```
+
+Already-processed fixtures are skipped, so it is safe to run repeatedly. The
+same thing is available in the admin UI at `/admin/sync`.
+
+## Setup
+
+```bash
+npm install
+cp .env.local.example .env.local   # fill in your values
+npm run seed:leagues               # resolve La Liga + Premier League IDs
+npm run seed:clubs                 # pull clubs for both leagues
+npm run seed:rules                 # insert scoring rules v1
+npm run seed:teams                 # seed the five auction squads
+npm run map:index                  # build the Pitch player index
+npm run map:players -- --apply     # link squad players to Pitch IDs
+npm run matchday                   # ingest and score
+npm run dev
+```
+
+## Scoring
+
+Implemented from the league rules document. Points are per match action; no
+points for minutes played.
+
+| Action | Points |
+|---|---|
+| Goal | GK +10 · DEF +6 · MID +5 · FWD +4 |
+| Assist | +3 |
+| Hat-trick (goals) | +10 bonus |
+| Hat-trick (assists) | +15 bonus |
+| Chance created / shot on target / dribble | +1 each |
+| Clean sheet | GK & DEF +4 · MID +1 |
+| Save | +1, plus +1 per 3 saves (GK only) |
+| Clearance | +0.5 |
+| Ball recovered | +1 |
+| Goal conceded (GK/DEF) | −1 each |
+| Yellow / red card | −1 / −3 |
+| Own goal | −2 |
+| Man of the Match | +5 |
+| Captain / vice-captain | 2x / 1.5x |
+
+**Clean sheet** requires any minutes played (not the FPL 60-minute threshold).
+
+**Man of the Match** is awarded automatically to the highest match rating in
+each fixture. Override it with a `motm` entry in `league-config.json`.
+
+### What the API cannot give us
+
+Pitch exposes no penalty-save and no penalty-miss data — there is no
+`saved_penalties` stat key, and the event feed only emits `goal`, `yellowcard`,
+`redcard` and `substitution`. **Penalty saved (+5) and penalty missed (−2) must
+be entered by hand** in `/admin/adjustments`. Own-goal hat-tricks (−30) are also
+flagged for manual confirmation rather than auto-applied.
+
+Pitch also returns `position_id: null` on every player row, so all position-
+dependent scoring uses the position on our own player record. That makes the
+Position column in the auction sheet load-bearing: run `npm run fix:positions`
+if it drifts.
+
+There is no player-search or squad-list endpoint either. The only way to learn a
+player's Pitch ID is to see them appear in a match, so a signing who has not yet
+played cannot be linked — they link themselves the first time they feature, and
+`npm run matchday` back-fills their earlier matches automatically.
+
+## Deploying
+
+See **[DEPLOYMENT.md](DEPLOYMENT.md)** for step-by-step free hosting on Vercel +
+MongoDB Atlas, plus how to run a matchday and set captains from the website.
+
+## league-config.json
+
+There is no admin panel. The one file you edit by hand is `league-config.json`,
+read on every `npm run matchday` run.
+
+```json
+{
+  "captains": {
+    "Meghansh/Arin": { "captain": "Vinícius Júnior", "viceCaptain": "Bukayo Saka" }
+  },
+  "adjustments": [
+    { "player": "Alisson Becker", "round": "2", "type": "penalty_saved", "count": 1 },
+    { "player": "Erling Haaland", "round": "3", "type": "penalty_missed", "count": 1 },
+    { "player": "Cole Palmer",    "round": "1", "type": "motm" },
+    { "player": "Harry Maguire",  "round": "2", "type": "bonus", "points": -5, "note": "forfeit" }
+  ]
+}
+```
+
+Adjustment types: `penalty_saved` (+5 each), `penalty_missed` (−2 each), `motm`
+(force Man of the Match), `own_goal_hattrick` (−30), `bonus` (any `points`).
+
+It is **declarative** — the file is the whole truth, not an append-only log.
+Delete a line and its effect is undone on the next run, including handing a
+forced Man of the Match back to whoever the ratings picked. Unknown player or
+team names are reported as warnings rather than failing the run.
+
+## Routes
+
+- `/` — standings with gameweek movement
+- `/matchday` — points and top performers by gameweek
+- `/players` — every player's score, filterable by gameweek and position
+- `/players/[playerId]` — one player, gameweek by gameweek, with a full points breakdown
+- `/teams/[teamId]` — roster grouped by position with per-player form
+- `/manage` — token-protected: run a matchday sync, set captains, lock them in
+
+## Scripts
+
+| Command | Purpose |
+|---|---|
+| `npm run matchday` | Ingest finished matches, score, report |
+| `npm run matchday:dry` | Preview without writing |
+| `npm test` | Scoring engine unit tests |
+| `npm run map:index` | Rebuild the Pitch player index from finished matches |
+| `npm run map:players` | Report unmapped squad players (`-- --apply` to link) |
+| `npm run fix:positions` | Reconcile positions with the auction sheet (`-- --apply`) |
+| `npm run seed:leagues` / `seed:clubs` / `seed:rules` / `seed:teams` | Initial setup |
+
+## Notes
+
+- No cron, no admin, no login. `npm run matchday` is the whole workflow.
+- A player with no minutes this season cannot be resolved to a Pitch ID yet —
+  Pitch has no player-search endpoint, so the index is built from players who
+  have actually appeared. They link themselves once they play; `npm run matchday`
+  retries automatically and back-fills their earlier matches.
+- Scores are computed on read from the points ledger, so editing
+  `league-config.json` and re-running `matchday` is enough — nothing is cached.

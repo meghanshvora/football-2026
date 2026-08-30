@@ -1,0 +1,53 @@
+import { ObjectId } from 'mongodb';
+import { getDb } from '@/lib/db';
+import { COLLECTIONS } from '@/lib/collections';
+import { computeMatchPoints } from '@/lib/scoring';
+import { getLatestScoringRules } from '@/lib/aggregation';
+import type { Player, PlayerMatchStat } from '@/lib/types';
+
+export async function recalculateAllPoints() {
+  const db = await getDb();
+  const { version, rules } = await getLatestScoringRules();
+
+  const stats = await db.collection<PlayerMatchStat>(COLLECTIONS.playerMatchStats).find({}).toArray();
+  const players = await db.collection<Player>(COLLECTIONS.players).find({}).toArray();
+  const playerMap = new Map(players.map((p) => [p._id.toString(), p]));
+
+  let computed = 0;
+  const errors: string[] = [];
+
+  for (const stat of stats) {
+    const player = playerMap.get(stat.playerId.toString());
+    if (!player) {
+      errors.push(`No player found for stat ${stat._id.toString()}`);
+      continue;
+    }
+
+    const { breakdown, rawPoints } = computeMatchPoints(
+      {
+        ...stat,
+        ownGoalHatTrick: stat.ownGoalHatTrick ?? false,
+        bonusPoints: stat.bonusPoints ?? 0,
+      },
+      player.position,
+      rules
+    );
+    await db.collection(COLLECTIONS.pointsLedger).updateOne(
+      { fixtureId: stat.fixtureId, playerId: stat.playerId },
+      {
+        $set: {
+          fixtureId: stat.fixtureId,
+          playerId: stat.playerId,
+          rulesVersion: version,
+          breakdown,
+          rawPoints,
+          computedAt: new Date(),
+        },
+      },
+      { upsert: true }
+    );
+    computed += 1;
+  }
+
+  return { computed, errors, statsTotal: stats.length };
+}

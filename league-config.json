@@ -1,0 +1,55 @@
+{
+  "_comment": "The only file you edit by hand. `npm run matchday` reads it every run and applies it before scoring. Players are matched by their name as it appears in the app.",
+  "_captains": "Captain scores 2x, vice-captain 1.5x, for the whole season. Per the league rules these cannot change unless the player is ruled out for the season.",
+  "captains": {
+    "Meghansh/Arin": {
+      "captain": "",
+      "viceCaptain": ""
+    },
+    "Pipalia/Deev": {
+      "captain": "",
+      "viceCaptain": ""
+    },
+    "Jai/Vyom": {
+      "captain": "",
+      "viceCaptain": ""
+    },
+    "Smit/Varun": {
+      "captain": "",
+      "viceCaptain": ""
+    },
+    "Mehta/Lodha": {
+      "captain": "",
+      "viceCaptain": ""
+    }
+  },
+  "_adjustments": "Things Pitch API cannot tell us. Each entry needs `player`, `round`, and `type`. Types: penalty_saved (+5 each), penalty_missed (-2 each), motm (force Man of the Match for that player's match), own_goal_hattrick (-30), bonus (any number of points via `points`).",
+  "_example": [
+    {
+      "player": "Alisson Becker",
+      "round": "2",
+      "type": "penalty_saved",
+      "count": 1,
+      "note": "saved Haaland's pen"
+    },
+    {
+      "player": "Erling Haaland",
+      "round": "3",
+      "type": "penalty_missed",
+      "count": 1
+    },
+    {
+      "player": "Cole Palmer",
+      "round": "1",
+      "type": "motm"
+    },
+    {
+      "player": "Harry Maguire",
+      "round": "2",
+      "type": "bonus",
+      "points": -5,
+      "note": "agreed forfeit"
+    }
+  ],
+  "adjustments": []
+}

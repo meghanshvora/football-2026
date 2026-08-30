@@ -1,0 +1,163 @@
+import { ObjectId } from 'mongodb';
+
+export type LeagueName = 'La Liga' | 'Premier League';
+export type PlayerPosition = 'GK' | 'DEF' | 'MID' | 'FWD';
+
+export interface Club {
+  _id: ObjectId;
+  pitchId: string;
+  name: string;
+  league: LeagueName;
+}
+
+export interface Player {
+  _id: ObjectId;
+  pitchId: string | null;
+  name: string;
+  clubId: ObjectId;
+  league: LeagueName;
+  position: PlayerPosition;
+}
+
+export interface Fixture {
+  _id: ObjectId;
+  pitchId: string;
+  league: LeagueName;
+  date: Date;
+  homeClubId: ObjectId;
+  awayClubId: ObjectId;
+  homeGoals: number | null;
+  awayGoals: number | null;
+  status: 'scheduled' | 'finished' | 'postponed';
+  round: string | null;
+  /** Pitch ID of the highest-rated player in the match, owned or not. Kept so a
+   *  removed `motm` override in league-config.json can restore the auto pick. */
+  motmPitchId: string | null;
+  statsProcessed?: boolean;
+}
+
+export interface PlayerMatchStat {
+  _id: ObjectId;
+  fixtureId: ObjectId;
+  playerId: ObjectId;
+  minutesPlayed: number;
+  goals: number;
+  assists: number;
+  shotsOnTarget: number;
+  keyPasses: number;
+  dribblesSuccess: number;
+  saves: number;
+  clearances: number;
+  ballsRecovered: number;
+  penaltiesSaved: number;
+  penaltiesMissed: number;
+  goalsConceded: number;
+  ownGoals: number;
+  yellowCards: number;
+  redCards: number;
+  cleanSheet: boolean;
+  rating: number | null;
+  isMotm: boolean;
+  /**
+   * Fields below are never written by the sync — they come from
+   * league-config.json, because Pitch exposes no data for them.
+   */
+  ownGoalHatTrick: boolean;
+  bonusPoints: number;
+  bonusNote: string | null;
+  raw: Record<string, unknown>;
+}
+
+export interface FantasyTeam {
+  _id: ObjectId;
+  name: string;
+  owners: string[];
+  purseSpent: number;
+}
+
+export interface SquadEntry {
+  _id: ObjectId;
+  teamId: ObjectId;
+  playerId: ObjectId;
+  price: number;
+  isCaptain: boolean;
+  isViceCaptain: boolean;
+  isActive: boolean;
+}
+
+export interface ScoringRulesPayload {
+  goalPoints: { GK: number; DEF: number; MID: number; FWD: number };
+  assistPoints: number;
+  hatTrickBonus: number;
+  hatTrickAssistBonus: number;
+  chanceCreatedPoints: number;
+  shotOnTargetPoints: number;
+  dribblePoints: number;
+  cleanSheetPoints: { GK: number; DEF: number; MID: number; FWD: number };
+  savePoints: number;
+  everyNSavesBonus: { n: number; points: number };
+  clearancePoints: number;
+  ballRecoveredPoints: number;
+  penaltySavedPoints: number;
+  goalConcededPenalty: number;
+  penaltyMissedPenalty: number;
+  yellowCardPenalty: number;
+  redCardPenalty: number;
+  ownGoalPenalty: number;
+  ownGoalHatTrickPenalty: number;
+  motmBonus: number;
+  captainMultiplier: number;
+  viceCaptainMultiplier: number;
+}
+
+export interface ScoringRules {
+  _id: ObjectId;
+  version: number;
+  effectiveFrom: Date;
+  rules: ScoringRulesPayload;
+}
+
+export interface PointsLedgerEntry {
+  _id: ObjectId;
+  fixtureId: ObjectId;
+  playerId: ObjectId;
+  rulesVersion: number;
+  breakdown: Record<string, number>;
+  rawPoints: number;
+  computedAt: Date;
+}
+
+export interface AppConfig {
+  _id: 'app_config';
+  season: string;
+  laLigaLeagueId: string;
+  premierLeagueId: string;
+  /** Once true, captain and vice-captain are frozen for the season, per the
+   *  league rules. Only an injury ruling-out justifies unlocking. */
+  captainsLocked?: boolean;
+  captainsLockedAt?: Date | null;
+  updatedAt: Date;
+}
+
+export interface PitchPlayerIndexEntry {
+  _id: string;
+  name: string;
+  normalizedName: string;
+  surname: string;
+  teamPitchId: string;
+  league: LeagueName;
+  lastSeenAt: Date;
+}
+
+export interface SyncLog {
+  _id: ObjectId;
+  date: string;
+  mode?: 'date' | 'season';
+  startedAt: Date;
+  finishedAt?: Date;
+  fixturesProcessed: number;
+  statsWritten: number;
+  pointsComputed: number;
+  errors: string[];
+  success: boolean;
+}

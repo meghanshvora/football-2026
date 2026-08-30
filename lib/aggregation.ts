@@ -1,0 +1,462 @@
+import { ObjectId } from 'mongodb';
+import { getDb } from '@/lib/db';
+import { COLLECTIONS } from '@/lib/collections';
+import { round2 } from '@/lib/scoring';
+import { toObjectId } from '@/lib/object-id';
+import type {
+  Fixture,
+  Player,
+  PlayerMatchStat,
+  PointsLedgerEntry,
+  ScoringRulesPayload,
+  SquadEntry,
+} from '@/lib/types';
+
+export interface PlayerFixturePoints {
+  fixtureId: ObjectId;
+  playerId: ObjectId;
+  rawPoints: number;
+  breakdown: Record<string, number>;
+  multiplier: number;
+  finalPoints: number;
+}
+
+export function applyCaptainMultiplier(
+  rawPoints: number,
+  entry: Pick<SquadEntry, 'isCaptain' | 'isViceCaptain'>,
+  rules: ScoringRulesPayload
+): { multiplier: number; finalPoints: number } {
+  if (entry.isCaptain) {
+    return { multiplier: rules.captainMultiplier, finalPoints: rawPoints * rules.captainMultiplier };
+  }
+  if (entry.isViceCaptain) {
+    return {
+      multiplier: rules.viceCaptainMultiplier,
+      finalPoints: rawPoints * rules.viceCaptainMultiplier,
+    };
+  }
+  return { multiplier: 1, finalPoints: rawPoints };
+}
+
+export async function getLatestScoringRules(): Promise<{ version: number; rules: ScoringRulesPayload }> {
+  const db = await getDb();
+  const doc = await db
+    .collection(COLLECTIONS.scoringRules)
+    .find({})
+    .sort({ version: -1 })
+    .limit(1)
+    .next();
+  if (!doc) {
+    const { DEFAULT_SCORING_RULES } = await import('@/lib/scoring');
+    return { version: 1, rules: DEFAULT_SCORING_RULES };
+  }
+  return { version: doc.version, rules: doc.rules as ScoringRulesPayload };
+}
+
+export async function aggregateTeamPoints(teamId: ObjectId) {
+  const db = await getDb();
+  const { rules } = await getLatestScoringRules();
+
+  const squad = await db
+    .collection<SquadEntry>(COLLECTIONS.squadEntries)
+    .find({ teamId, isActive: true })
+    .toArray();
+  const playerIds = squad.map((s) => s.playerId);
+
+  const ledger = await db
+    .collection<PointsLedgerEntry>(COLLECTIONS.pointsLedger)
+    .find({ playerId: { $in: playerIds } })
+    .toArray();
+
+  const squadByPlayer = new Map(squad.map((s) => [s.playerId.toString(), s]));
+  let total = 0;
+  const byFixture = new Map<string, number>();
+
+  for (const entry of ledger) {
+    const squadEntry = squadByPlayer.get(entry.playerId.toString());
+    if (!squadEntry) continue;
+    const { finalPoints } = applyCaptainMultiplier(entry.rawPoints, squadEntry, rules);
+    total += finalPoints;
+    const key = entry.fixtureId.toString();
+    byFixture.set(key, (byFixture.get(key) ?? 0) + finalPoints);
+  }
+
+  return { total: round2(total), byFixture, rules };
+}
+
+export async function getLeaderboard() {
+  const db = await getDb();
+  const teams = await db.collection(COLLECTIONS.fantasyTeams).find({}).toArray();
+  const rows = await Promise.all(
+    teams.map(async (team) => {
+      const { total } = await aggregateTeamPoints(team._id);
+      return {
+        teamId: team._id.toString(),
+        name: team.name,
+        owners: team.owners,
+        totalPoints: total,
+        purseSpent: team.purseSpent,
+      };
+    })
+  );
+  return rows.sort((a, b) => b.totalPoints - a.totalPoints);
+}
+
+export async function getMatchdayPoints(options?: { date?: string; round?: string }) {
+  const db = await getDb();
+  const date = options?.date;
+  const round = options?.round;
+
+  let fixtureFilter: Record<string, unknown>;
+  if (round) {
+    fixtureFilter = { round };
+  } else if (date) {
+    fixtureFilter = {
+      date: {
+        $gte: new Date(`${date}T00:00:00.000Z`),
+        $lt: new Date(`${date}T23:59:59.999Z`),
+      },
+    };
+  } else {
+    fixtureFilter = { date: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } };
+  }
+
+  const fixtures = await db.collection(COLLECTIONS.fixtures).find(fixtureFilter).toArray();
+  const fixtureIds = fixtures.map((f) => f._id);
+  const teams = await db.collection(COLLECTIONS.fantasyTeams).find({}).toArray();
+  const { rules } = await getLatestScoringRules();
+
+  const results = await Promise.all(
+    teams.map(async (team) => {
+      const squad = await db
+        .collection<SquadEntry>(COLLECTIONS.squadEntries)
+        .find({ teamId: team._id, isActive: true })
+        .toArray();
+      const playerIds = squad.map((s) => s.playerId);
+      const ledger = await db
+        .collection<PointsLedgerEntry>(COLLECTIONS.pointsLedger)
+        .find({ fixtureId: { $in: fixtureIds }, playerId: { $in: playerIds } })
+        .toArray();
+      const squadByPlayer = new Map(squad.map((s) => [s.playerId.toString(), s]));
+      let points = 0;
+      for (const entry of ledger) {
+        const squadEntry = squadByPlayer.get(entry.playerId.toString());
+        if (!squadEntry) continue;
+        points += applyCaptainMultiplier(entry.rawPoints, squadEntry, rules).finalPoints;
+      }
+      return {
+        teamId: team._id.toString(),
+        name: team.name,
+        owners: team.owners,
+        points,
+      };
+    })
+  );
+
+  return {
+    date: date ?? 'recent',
+    round: round ?? null,
+    fixtures: fixtures.map((f) => ({
+      id: f._id.toString(),
+      league: f.league,
+      date: f.date,
+      round: f.round ?? null,
+      status: f.status,
+    })),
+    teams: results
+      .map((r) => ({ ...r, points: round2(r.points) }))
+      .sort((a, b) => b.points - a.points),
+  };
+}
+
+/** Distinct rounds that have at least one ingested fixture, newest first. */
+export async function getAvailableRounds(): Promise<string[]> {
+  const db = await getDb();
+  const rounds = await db
+    .collection<Fixture>(COLLECTIONS.fixtures)
+    .distinct('round', { round: { $ne: null } });
+  return (rounds as string[])
+    .filter(Boolean)
+    .sort((a, b) => Number(b) - Number(a) || b.localeCompare(a));
+}
+
+export interface PlayerScoreRow {
+  playerId: string;
+  name: string;
+  position: string;
+  league: string;
+  teamId: string | null;
+  teamName: string | null;
+  isCaptain: boolean;
+  isViceCaptain: boolean;
+  multiplier: number;
+  appearances: number;
+  rawPoints: number;
+  finalPoints: number;
+}
+
+/**
+ * Per-player scores across the whole season, or one round. This is the primary
+ * view for the league: scoring is per-player, and team totals are just sums.
+ */
+export async function getPlayerScores(options?: { round?: string }): Promise<PlayerScoreRow[]> {
+  const db = await getDb();
+  const { rules } = await getLatestScoringRules();
+
+  const fixtureFilter = options?.round ? { round: options.round } : {};
+  const fixtures = await db.collection<Fixture>(COLLECTIONS.fixtures).find(fixtureFilter).toArray();
+  const fixtureIds = fixtures.map((f) => f._id);
+
+  const ledgerFilter = options?.round ? { fixtureId: { $in: fixtureIds } } : {};
+  const ledger = await db
+    .collection<PointsLedgerEntry>(COLLECTIONS.pointsLedger)
+    .find(ledgerFilter)
+    .toArray();
+
+  const players = await db.collection<Player>(COLLECTIONS.players).find({}).toArray();
+  const playerMap = new Map(players.map((p) => [p._id.toString(), p]));
+
+  const squad = await db
+    .collection<SquadEntry>(COLLECTIONS.squadEntries)
+    .find({ isActive: true })
+    .toArray();
+  const squadByPlayer = new Map(squad.map((s) => [s.playerId.toString(), s]));
+
+  const teams = await db.collection(COLLECTIONS.fantasyTeams).find({}).toArray();
+  const teamMap = new Map(teams.map((t) => [t._id.toString(), t]));
+
+  const acc = new Map<string, { raw: number; final: number; apps: number }>();
+  for (const entry of ledger) {
+    const key = entry.playerId.toString();
+    const squadEntry = squadByPlayer.get(key);
+    const { finalPoints } = squadEntry
+      ? applyCaptainMultiplier(entry.rawPoints, squadEntry, rules)
+      : { finalPoints: entry.rawPoints };
+    const current = acc.get(key) ?? { raw: 0, final: 0, apps: 0 };
+    acc.set(key, {
+      raw: current.raw + entry.rawPoints,
+      final: current.final + finalPoints,
+      apps: current.apps + 1,
+    });
+  }
+
+  const rows: PlayerScoreRow[] = [];
+  for (const [playerId, totals] of Array.from(acc.entries())) {
+    const player = playerMap.get(playerId);
+    if (!player) continue;
+    const squadEntry = squadByPlayer.get(playerId);
+    const team = squadEntry ? teamMap.get(squadEntry.teamId.toString()) : undefined;
+    const multiplier = squadEntry
+      ? applyCaptainMultiplier(1, squadEntry, rules).multiplier
+      : 1;
+
+    rows.push({
+      playerId,
+      name: player.name,
+      position: player.position,
+      league: player.league,
+      teamId: team ? team._id.toString() : null,
+      teamName: team ? (team.name as string) : null,
+      isCaptain: squadEntry?.isCaptain ?? false,
+      isViceCaptain: squadEntry?.isViceCaptain ?? false,
+      multiplier,
+      appearances: totals.apps,
+      rawPoints: round2(totals.raw),
+      finalPoints: round2(totals.final),
+    });
+  }
+
+  return rows.sort((a, b) => b.finalPoints - a.finalPoints);
+}
+
+export interface LeaderboardRow {
+  teamId: string;
+  name: string;
+  owners: string[];
+  totalPoints: number;
+  gameweekPoints: number;
+  rank: number;
+  previousRank: number | null;
+  movement: number | null;
+}
+
+function rankOf(totals: Map<string, number>): Map<string, number> {
+  const sorted = Array.from(totals.entries()).sort((a, b) => b[1] - a[1]);
+  return new Map(sorted.map(([id], i) => [id, i + 1]));
+}
+
+/**
+ * Standings plus how each team moved. "Previous" is the table as it stood
+ * before the latest gameweek, so the arrows answer "who gained on whom this
+ * week" rather than comparing against an arbitrary snapshot.
+ */
+export async function getLeaderboardWithMovement(): Promise<{
+  rows: LeaderboardRow[];
+  latestRound: string | null;
+}> {
+  const db = await getDb();
+  const { rules } = await getLatestScoringRules();
+
+  const rounds = await getAvailableRounds();
+  const latestRound = rounds[0] ?? null;
+
+  const fixtures = await db.collection<Fixture>(COLLECTIONS.fixtures).find({}).toArray();
+  const latestFixtureIds = new Set(
+    fixtures.filter((f) => f.round === latestRound).map((f) => f._id.toString())
+  );
+
+  const teams = await db.collection(COLLECTIONS.fantasyTeams).find({}).toArray();
+  const squad = await db
+    .collection<SquadEntry>(COLLECTIONS.squadEntries)
+    .find({ isActive: true })
+    .toArray();
+  const ledger = await db.collection<PointsLedgerEntry>(COLLECTIONS.pointsLedger).find({}).toArray();
+
+  const squadByPlayer = new Map(squad.map((s) => [s.playerId.toString(), s]));
+  const total = new Map<string, number>();
+  const beforeLatest = new Map<string, number>();
+  const gameweek = new Map<string, number>();
+  for (const team of teams) {
+    total.set(team._id.toString(), 0);
+    beforeLatest.set(team._id.toString(), 0);
+    gameweek.set(team._id.toString(), 0);
+  }
+
+  for (const entry of ledger) {
+    const squadEntry = squadByPlayer.get(entry.playerId.toString());
+    if (!squadEntry) continue;
+    const teamKey = squadEntry.teamId.toString();
+    if (!total.has(teamKey)) continue;
+    const { finalPoints } = applyCaptainMultiplier(entry.rawPoints, squadEntry, rules);
+    total.set(teamKey, (total.get(teamKey) ?? 0) + finalPoints);
+    if (latestFixtureIds.has(entry.fixtureId.toString())) {
+      gameweek.set(teamKey, (gameweek.get(teamKey) ?? 0) + finalPoints);
+    } else {
+      beforeLatest.set(teamKey, (beforeLatest.get(teamKey) ?? 0) + finalPoints);
+    }
+  }
+
+  const currentRanks = rankOf(total);
+  const previousRanks = rankOf(beforeLatest);
+  const hasHistory = rounds.length > 1;
+
+  const rows: LeaderboardRow[] = teams.map((team) => {
+    const key = team._id.toString();
+    const rank = currentRanks.get(key) ?? 0;
+    const previousRank = hasHistory ? previousRanks.get(key) ?? null : null;
+    return {
+      teamId: key,
+      name: team.name as string,
+      owners: (team.owners as string[]) ?? [],
+      totalPoints: round2(total.get(key) ?? 0),
+      gameweekPoints: round2(gameweek.get(key) ?? 0),
+      rank,
+      previousRank,
+      movement: previousRank == null ? null : previousRank - rank,
+    };
+  });
+
+  return { rows: rows.sort((a, b) => a.rank - b.rank), latestRound };
+}
+
+export interface PlayerMatchRow {
+  fixtureId: string;
+  round: string | null;
+  date: string;
+  league: string;
+  match: string;
+  opponent: string;
+  rawPoints: number;
+  finalPoints: number;
+  breakdown: Record<string, number>;
+  minutesPlayed: number;
+  rating: number | null;
+  isMotm: boolean;
+}
+
+/** Everything one player has done this season, match by match. */
+export async function getPlayerDetail(playerId: string) {
+  const db = await getDb();
+  const { rules } = await getLatestScoringRules();
+  const _id = toObjectId(playerId);
+
+  const player = await db.collection<Player>(COLLECTIONS.players).findOne({ _id });
+  if (!player) return null;
+
+  const squadEntry = await db
+    .collection<SquadEntry>(COLLECTIONS.squadEntries)
+    .findOne({ playerId: _id, isActive: true });
+  const team = squadEntry
+    ? await db.collection(COLLECTIONS.fantasyTeams).findOne({ _id: squadEntry.teamId })
+    : null;
+
+  const club = await db.collection(COLLECTIONS.clubs).findOne({ _id: player.clubId });
+  const ledger = await db
+    .collection<PointsLedgerEntry>(COLLECTIONS.pointsLedger)
+    .find({ playerId: _id })
+    .toArray();
+  const stats = await db
+    .collection<PlayerMatchStat>(COLLECTIONS.playerMatchStats)
+    .find({ playerId: _id })
+    .toArray();
+  const statByFixture = new Map(stats.map((s) => [s.fixtureId.toString(), s]));
+
+  const fixtures = await db.collection<Fixture>(COLLECTIONS.fixtures).find({}).toArray();
+  const fixtureMap = new Map(fixtures.map((f) => [f._id.toString(), f]));
+  const clubs = await db.collection(COLLECTIONS.clubs).find({}).toArray();
+  const clubMap = new Map(clubs.map((c) => [c._id.toString(), c]));
+
+  const matches: PlayerMatchRow[] = [];
+  for (const entry of ledger) {
+    const fixture = fixtureMap.get(entry.fixtureId.toString());
+    const stat = statByFixture.get(entry.fixtureId.toString());
+    const home = fixture ? clubMap.get(fixture.homeClubId.toString()) : undefined;
+    const away = fixture ? clubMap.get(fixture.awayClubId.toString()) : undefined;
+    const playerIsHome = home?._id.toString() === player.clubId.toString();
+    const { finalPoints } = squadEntry
+      ? applyCaptainMultiplier(entry.rawPoints, squadEntry, rules)
+      : { finalPoints: entry.rawPoints };
+
+    matches.push({
+      fixtureId: entry.fixtureId.toString(),
+      round: fixture?.round ?? null,
+      date: fixture?.date?.toISOString?.() ?? '',
+      league: fixture?.league ?? '',
+      match:
+        home && away
+          ? `${home.name} ${fixture?.homeGoals ?? '-'}-${fixture?.awayGoals ?? '-'} ${away.name}`
+          : '',
+      opponent: (playerIsHome ? away?.name : home?.name) ?? '',
+      rawPoints: round2(entry.rawPoints),
+      finalPoints: round2(finalPoints),
+      breakdown: entry.breakdown,
+      minutesPlayed: stat?.minutesPlayed ?? 0,
+      rating: stat?.rating ?? null,
+      isMotm: stat?.isMotm ?? false,
+    });
+  }
+
+  matches.sort((a, b) => (a.round ?? '').localeCompare(b.round ?? '') || a.date.localeCompare(b.date));
+
+  const multiplier = squadEntry ? applyCaptainMultiplier(1, squadEntry, rules).multiplier : 1;
+
+  return {
+    player: {
+      playerId: player._id.toString(),
+      name: player.name,
+      position: player.position,
+      league: player.league,
+      club: club?.name ?? null,
+      mapped: Boolean(player.pitchId),
+      teamId: team ? team._id.toString() : null,
+      teamName: team ? (team.name as string) : null,
+      isCaptain: squadEntry?.isCaptain ?? false,
+      isViceCaptain: squadEntry?.isViceCaptain ?? false,
+      multiplier,
+      appearances: matches.length,
+      totalRaw: round2(matches.reduce((s, m) => s + m.rawPoints, 0)),
+      totalPoints: round2(matches.reduce((s, m) => s + m.finalPoints, 0)),
+    },
+    matches,
+  };
+}

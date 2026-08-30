@@ -1,0 +1,77 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { runSeasonSync } from '@/lib/sync';
+import { applyLeagueConfig } from '@/lib/league-config';
+import { recalculateAllPoints } from '@/lib/recalculate';
+import { syncPlayerClubs } from '@/lib/audit';
+import { searchIndexedPlayers } from '@/lib/player-index';
+import { getDb } from '@/lib/db';
+import { COLLECTIONS } from '@/lib/collections';
+import { isManageAuthorized } from '@/lib/manage-auth';
+import type { Player } from '@/lib/types';
+
+/**
+ * Vercel's Hobby plan caps a function at 60s. An incremental matchday (roughly
+ * 10 fixtures, 3 Pitch calls each) fits comfortably; a cold full-season import
+ * does not, which is why the deployment guide has you run the first import
+ * locally.
+ */
+export const maxDuration = 60;
+
+export async function POST(request: NextRequest) {
+  if (!isManageAuthorized(request)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const round = request.nextUrl.searchParams.get('round') ?? undefined;
+  const force = request.nextUrl.searchParams.get('force') === 'true';
+  const log: string[] = [];
+
+  try {
+    const sync = await runSeasonSync({ round, force, onProgress: (m) => log.push(m) });
+
+    // Players who have just made their first appearance become linkable now.
+    const db = await getDb();
+    const unmapped = await db.collection<Player>(COLLECTIONS.players).find({ pitchId: null }).toArray();
+    const newlyMapped: string[] = [];
+    for (const player of unmapped) {
+      const hits = await searchIndexedPlayers(player.name, player.league);
+      if (hits.length === 1 && (hits[0].method === 'exact' || hits[0].method === 'normalized')) {
+        await db
+          .collection<Player>(COLLECTIONS.players)
+          .updateOne({ _id: player._id }, { $set: { pitchId: hits[0].id } });
+        newlyMapped.push(player.name);
+      }
+    }
+    if (newlyMapped.length) {
+      log.push(`Newly linked: ${newlyMapped.join(', ')}`);
+      const backfill = await runSeasonSync({ force: true });
+      log.push(`Back-filled ${backfill.statsWritten} stat lines`);
+    }
+
+    const clubs = await syncPlayerClubs();
+    if (clubs.updated) log.push(`Updated ${clubs.updated} player club records`);
+
+    const applied = await applyLeagueConfig();
+    log.push(...applied.warnings.map((w) => `Warning: ${w}`));
+
+    const recalc = await recalculateAllPoints();
+    log.push(`Recomputed ${recalc.computed}/${recalc.statsTotal} stat lines`);
+
+    const stillUnmapped = await db
+      .collection<Player>(COLLECTIONS.players)
+      .countDocuments({ pitchId: null });
+
+    return NextResponse.json({
+      ok: true,
+      fixturesProcessed: sync.fixturesProcessed,
+      statsWritten: sync.statsWritten,
+      pointsComputed: sync.pointsComputed,
+      newlyMapped,
+      stillUnmapped,
+      errors: sync.errors,
+      log,
+    });
+  } catch (err) {
+    return NextResponse.json({ error: String(err), log }, { status: 500 });
+  }
+}

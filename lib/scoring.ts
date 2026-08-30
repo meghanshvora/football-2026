@@ -1,0 +1,132 @@
+import type { PlayerMatchStat, PlayerPosition, ScoringRulesPayload } from '@/lib/types';
+
+export function computeMatchPoints(
+  stat: Pick<
+    PlayerMatchStat,
+    | 'minutesPlayed'
+    | 'goals'
+    | 'assists'
+    | 'shotsOnTarget'
+    | 'keyPasses'
+    | 'dribblesSuccess'
+    | 'saves'
+    | 'clearances'
+    | 'ballsRecovered'
+    | 'penaltiesSaved'
+    | 'penaltiesMissed'
+    | 'goalsConceded'
+    | 'ownGoals'
+    | 'yellowCards'
+    | 'redCards'
+    | 'cleanSheet'
+    | 'isMotm'
+    | 'ownGoalHatTrick'
+    | 'bonusPoints'
+  >,
+  position: PlayerPosition,
+  rules: ScoringRulesPayload
+): { breakdown: Record<string, number>; rawPoints: number } {
+  const breakdown: Record<string, number> = {};
+
+  if (stat.goals > 0) {
+    breakdown.goals = stat.goals * rules.goalPoints[position];
+  }
+  if (stat.assists > 0) {
+    breakdown.assists = stat.assists * rules.assistPoints;
+  }
+  if (stat.goals >= 3) {
+    breakdown.hatTrickBonus = rules.hatTrickBonus;
+  }
+  if (stat.assists >= 3) {
+    breakdown.hatTrickAssistBonus = rules.hatTrickAssistBonus;
+  }
+  if (stat.keyPasses > 0) {
+    breakdown.chancesCreated = stat.keyPasses * rules.chanceCreatedPoints;
+  }
+  if (stat.shotsOnTarget > 0) {
+    breakdown.shotsOnTarget = stat.shotsOnTarget * rules.shotOnTargetPoints;
+  }
+  if (stat.dribblesSuccess > 0) {
+    breakdown.dribbles = stat.dribblesSuccess * rules.dribblePoints;
+  }
+  if (stat.cleanSheet && rules.cleanSheetPoints[position] !== 0) {
+    breakdown.cleanSheet = rules.cleanSheetPoints[position];
+  }
+  if (stat.saves > 0) {
+    breakdown.saves = stat.saves * rules.savePoints;
+  }
+  if (position === 'GK' && rules.everyNSavesBonus.n > 0) {
+    const saveBonusCount = Math.floor(stat.saves / rules.everyNSavesBonus.n);
+    if (saveBonusCount > 0) {
+      breakdown.everyNSavesBonus = saveBonusCount * rules.everyNSavesBonus.points;
+    }
+  }
+  if (stat.clearances > 0) {
+    breakdown.clearances = stat.clearances * rules.clearancePoints;
+  }
+  if (stat.ballsRecovered > 0) {
+    breakdown.ballsRecovered = stat.ballsRecovered * rules.ballRecoveredPoints;
+  }
+  if (stat.penaltiesSaved > 0) {
+    breakdown.penaltySaved = stat.penaltiesSaved * rules.penaltySavedPoints;
+  }
+  if ((position === 'GK' || position === 'DEF') && stat.goalsConceded > 0) {
+    breakdown.goalsConceded = stat.goalsConceded * rules.goalConcededPenalty;
+  }
+  if (stat.penaltiesMissed > 0) {
+    breakdown.penaltyMissed = stat.penaltiesMissed * rules.penaltyMissedPenalty;
+  }
+  if (stat.yellowCards > 0) {
+    breakdown.yellowCards = stat.yellowCards * rules.yellowCardPenalty;
+  }
+  if (stat.redCards > 0) {
+    breakdown.redCards = stat.redCards * rules.redCardPenalty;
+  }
+  if (stat.ownGoals > 0) {
+    breakdown.ownGoals = stat.ownGoals * rules.ownGoalPenalty;
+  }
+  // -30 is severe enough that it is never inferred; it must be confirmed in
+  // league-config.json before it applies.
+  if (stat.ownGoalHatTrick) {
+    breakdown.ownGoalHatTrick = rules.ownGoalHatTrickPenalty;
+  }
+  if (stat.bonusPoints) {
+    breakdown.manualAdjustment = stat.bonusPoints;
+  }
+  if (stat.isMotm) {
+    breakdown.motm = rules.motmBonus;
+  }
+
+  const rawPoints = round2(Object.values(breakdown).reduce((sum, v) => sum + v, 0));
+  return { breakdown, rawPoints };
+}
+
+/** Clearances are worth 0.5, so totals can land on binary-float noise like 6.999999. */
+export function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+export const DEFAULT_SCORING_RULES: ScoringRulesPayload = {
+  goalPoints: { GK: 10, DEF: 6, MID: 5, FWD: 4 },
+  assistPoints: 3,
+  hatTrickBonus: 10,
+  hatTrickAssistBonus: 15,
+  chanceCreatedPoints: 1,
+  shotOnTargetPoints: 1,
+  dribblePoints: 1,
+  cleanSheetPoints: { GK: 4, DEF: 4, MID: 1, FWD: 0 },
+  savePoints: 1,
+  everyNSavesBonus: { n: 3, points: 1 },
+  clearancePoints: 0.5,
+  ballRecoveredPoints: 1,
+  penaltySavedPoints: 5,
+  goalConcededPenalty: -1,
+  penaltyMissedPenalty: -2,
+  yellowCardPenalty: -1,
+  redCardPenalty: -3,
+  ownGoalPenalty: -2,
+  ownGoalHatTrickPenalty: -30,
+  motmBonus: 5,
+  captainMultiplier: 2,
+  viceCaptainMultiplier: 1.5,
+};
