@@ -22,6 +22,10 @@ const baseStat: PlayerMatchStat = {
   penaltiesConceded: 0,
   errorsLeadingToGoal: 0,
   bigChancesMissed: 0,
+  bigChancesCreated: 0,
+  clearancesOffLine: 0,
+  lastManTackles: 0,
+  woodworkHits: 0,
   tackles: 0,
   interceptions: 0,
   blocks: 0,
@@ -229,6 +233,47 @@ describe('manual adjustments (no API source)', () => {
     expect(one('DEF')).toBe(1);
     expect(one('MID')).toBe(2);
     expect(one('FWD')).toBe(3);
+  });
+
+  it('scores the rare, high-drama actions', () => {
+    const result = computeMatchPoints(
+      {
+        ...baseStat,
+        clearancesOffLine: 1,
+        lastManTackles: 1,
+        woodworkHits: 1,
+        bigChancesCreated: 1,
+      },
+      'DEF',
+      DEFAULT_SCORING_RULES
+    );
+    expect(result.breakdown.clearanceOffLine).toBe(3);
+    expect(result.breakdown.lastManTackle).toBe(2);
+    expect(result.breakdown.woodwork).toBe(1);
+    expect(result.breakdown.bigChancesCreated).toBe(2);
+    expect(result.rawPoints).toBe(8);
+  });
+
+  it('mirrors big chances created against big chances missed', () => {
+    const created = computeMatchPoints(
+      { ...baseStat, bigChancesCreated: 2 },
+      'MID',
+      DEFAULT_SCORING_RULES
+    );
+    const missed = computeMatchPoints(
+      { ...baseStat, bigChancesMissed: 2 },
+      'MID',
+      DEFAULT_SCORING_RULES
+    );
+    expect(created.rawPoints).toBe(4);
+    expect(missed.rawPoints).toBe(-2);
+  });
+
+  it('omits the rare actions entirely when they did not happen', () => {
+    const result = computeMatchPoints(baseStat, 'DEF', DEFAULT_SCORING_RULES);
+    for (const k of ['clearanceOffLine', 'lastManTackle', 'woodwork', 'bigChancesCreated']) {
+      expect(result.breakdown[k]).toBeUndefined();
+    }
   });
 
   it('omits a zero-valued rule rather than showing +0', () => {

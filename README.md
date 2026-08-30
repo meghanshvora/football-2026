@@ -80,7 +80,10 @@ points for minutes played.
 | Tackle / interception | +0.5 each |
 | Block | +1 |
 | Foul committed | −0.5 |
-| Big chance missed | −1 |
+| Big chance created / missed | +2 / −1 |
+| Clearance off the line | +3 |
+| Last-man tackle | +2 |
+| Hit the woodwork | +1 |
 | Error leading to goal | −3 |
 | Man of the Match | +5 |
 | Captain / vice-captain | 2x / 1.5x |
@@ -157,6 +160,9 @@ team names are reported as warnings rather than failing the run.
 - `/players` — every player's score, filterable by gameweek and position
 - `/players/[playerId]` — one player, gameweek by gameweek, with a full points breakdown
 - `/rules` — every scoring action and which positions earn it
+
+Scores are refreshed automatically every night by a GitHub Actions workflow
+(`.github/workflows/matchday.yml`) — see [DEPLOYMENT.md](DEPLOYMENT.md).
 - `/teams/[teamId]` — roster grouped by position with per-player form
 - `/manage` — token-protected: run a matchday sync, set captains, lock them in
 

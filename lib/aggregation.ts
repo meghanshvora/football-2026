@@ -560,6 +560,10 @@ export async function getPlayerDetail(playerId: string) {
         penaltiesSaved: stat?.penaltiesSaved ?? 0,
         penaltiesMissed: stat?.penaltiesMissed ?? 0,
         bigChancesMissed: stat?.bigChancesMissed ?? 0,
+        bigChancesCreated: stat?.bigChancesCreated ?? 0,
+        clearancesOffLine: stat?.clearancesOffLine ?? 0,
+        lastManTackles: stat?.lastManTackles ?? 0,
+        woodworkHits: stat?.woodworkHits ?? 0,
         errorsLeadingToGoal: stat?.errorsLeadingToGoal ?? 0,
       },
     });
@@ -611,4 +615,81 @@ export async function getPlayerDetail(playerId: string) {
     },
     matches,
   };
+}
+
+export interface StandingsHistory {
+  rounds: string[];
+  teams: Array<{
+    teamId: string;
+    name: string;
+    perRound: number[];
+    cumulative: number[];
+  }>;
+  winners: Array<{ round: string; teamName: string; points: number }>;
+}
+
+/**
+ * The table as it stood after every gameweek, rather than just the current
+ * snapshot. Built the same way as getLeaderboardWithMovement, except points are
+ * bucketed by the fixture's round instead of collapsed into one total.
+ */
+export async function getStandingsHistory(): Promise<StandingsHistory> {
+  const db = await getDb();
+  const { rules } = await getLatestScoringRules();
+
+  // getAvailableRounds is newest-first; a chart reads left to right.
+  const rounds = (await getAvailableRounds()).slice().reverse();
+  if (rounds.length === 0) return { rounds: [], teams: [], winners: [] };
+
+  const fixtures = await db.collection<Fixture>(COLLECTIONS.fixtures).find({}).toArray();
+  const roundOfFixture = new Map(fixtures.map((f) => [f._id.toString(), f.round ?? null]));
+
+  const teams = await db.collection(COLLECTIONS.fantasyTeams).find({}).toArray();
+  const squad = await db
+    .collection<SquadEntry>(COLLECTIONS.squadEntries)
+    .find({ isActive: true })
+    .toArray();
+  const squadByPlayer = new Map(squad.map((s) => [s.playerId.toString(), s]));
+  const ledger = await db.collection<PointsLedgerEntry>(COLLECTIONS.pointsLedger).find({}).toArray();
+
+  const roundIndex = new Map(rounds.map((r, i) => [r, i]));
+  const perTeam = new Map<string, number[]>(
+    teams.map((t) => [t._id.toString(), new Array(rounds.length).fill(0)])
+  );
+
+  for (const entry of ledger) {
+    const squadEntry = squadByPlayer.get(entry.playerId.toString());
+    if (!squadEntry) continue;
+    const bucket = perTeam.get(squadEntry.teamId.toString());
+    if (!bucket) continue;
+    const round = roundOfFixture.get(entry.fixtureId.toString());
+    const idx = round == null ? undefined : roundIndex.get(round);
+    if (idx === undefined) continue;
+    bucket[idx] += applyCaptainMultiplier(entry.rawPoints, squadEntry, rules).finalPoints;
+  }
+
+  const rows = teams.map((team) => {
+    const key = team._id.toString();
+    const perRound = (perTeam.get(key) ?? []).map(round2);
+    let running = 0;
+    const cumulative = perRound.map((p) => {
+      running = round2(running + p);
+      return running;
+    });
+    return { teamId: key, name: team.name as string, perRound, cumulative };
+  });
+
+  const winners = rounds.map((round, i) => {
+    const best = rows.reduce((top, r) =>
+      !top || r.perRound[i] > top.perRound[i] ? r : top
+    );
+    return { round, teamName: best.name, points: best.perRound[i] };
+  });
+
+  // Present in finishing order so the legend matches the table above it.
+  rows.sort(
+    (a, b) => (b.cumulative[b.cumulative.length - 1] ?? 0) - (a.cumulative[a.cumulative.length - 1] ?? 0)
+  );
+
+  return { rounds, teams: rows, winners };
 }

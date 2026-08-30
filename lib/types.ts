@@ -72,6 +72,10 @@ export interface PlayerMatchStat {
   penaltiesConceded: number;
   errorsLeadingToGoal: number;
   bigChancesMissed: number;
+  bigChancesCreated: number;
+  clearancesOffLine: number;
+  lastManTackles: number;
+  woodworkHits: number;
   tackles: number;
   interceptions: number;
   blocks: number;
@@ -139,6 +143,10 @@ export interface ScoringRulesPayload {
   penaltyConcededPenalty: number;
   errorLeadingToGoalPenalty: number;
   bigChanceMissedPenalty: number;
+  bigChanceCreatedPoints: number;
+  clearanceOffLinePoints: number;
+  lastManTacklePoints: number;
+  woodworkPoints: number;
   tacklePoints: { GK: number; DEF: number; MID: number; FWD: number };
   interceptionPoints: { GK: number; DEF: number; MID: number; FWD: number };
   blockPoints: number;

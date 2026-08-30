@@ -68,11 +68,18 @@ function buildRows(r: ScoringRulesPayload): Array<{ group: string; rows: Row[] }
         { action: 'Successful dribble', values: fromPositional(r.dribblePoints), source: 'auto' },
         { action: 'Penalty won', values: all(r.penaltyWonPoints), source: 'auto' },
         {
+          action: 'Big chance created',
+          note: 'the pass that sets up a clear opportunity',
+          values: all(r.bigChanceCreatedPoints),
+          source: 'auto',
+        },
+        {
           action: 'Big chance missed',
           note: 'clear opportunity not taken',
           values: all(r.bigChanceMissedPenalty),
           source: 'auto',
         },
+        { action: 'Hit the woodwork', values: all(r.woodworkPoints), source: 'auto' },
       ],
     },
     {
@@ -107,6 +114,18 @@ function buildRows(r: ScoringRulesPayload): Array<{ group: string; rows: Row[] }
         { action: 'Tackle', values: fromPositional(r.tacklePoints), source: 'auto' },
         { action: 'Interception', values: fromPositional(r.interceptionPoints), source: 'auto' },
         { action: 'Block', values: all(r.blockPoints), source: 'auto' },
+        {
+          action: 'Clearance off the line',
+          note: 'goal-line clearance',
+          values: all(r.clearanceOffLinePoints),
+          source: 'auto',
+        },
+        {
+          action: 'Last-man tackle',
+          note: 'last defender stops a clear run',
+          values: all(r.lastManTacklePoints),
+          source: 'auto',
+        },
       ],
     },
     {

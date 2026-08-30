@@ -1,0 +1,39 @@
+name: Matchday
+
+# Vercel Hobby crons only fire once a day with up to an hour of drift, and their
+# functions are capped at 60s — long enough for a normal sync, not for a
+# back-fill. Running the CLI here instead removes both limits.
+on:
+  schedule:
+    # UTC. Covers the hours after European evening kickoffs settle, and again
+    # later in case results were still being finalised on the first pass.
+    - cron: '0 22,1,4 * * *'
+  workflow_dispatch:
+
+# Two runs must never force a back-fill over the same collections at once.
+concurrency:
+  group: matchday
+  cancel-in-progress: false
+
+jobs:
+  matchday:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Sync and score
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          MONGODB_DB_NAME: ${{ secrets.MONGODB_DB_NAME }}
+          PITCH_API_KEY: ${{ secrets.PITCH_API_KEY }}
+          PITCH_API_SEASON: ${{ secrets.PITCH_API_SEASON }}
+        run: npm run matchday

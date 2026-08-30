@@ -7,6 +7,7 @@ import Paper from '@mui/material/Paper';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import AppShell from '@/components/AppShell';
+import StandingsHistory, { type History } from '@/components/StandingsHistory';
 import { Movement, PlayerName, PositionChip, TeamDot } from '@/components/Bits';
 import { teamColor } from '@/app/theme';
 
@@ -33,6 +34,7 @@ export default function HomePage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [latestRound, setLatestRound] = useState<string | null>(null);
   const [top, setTop] = useState<TopPerformer>(null);
+  const [history, setHistory] = useState<History | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -44,6 +46,12 @@ export default function HomePage() {
         setTop(data.topPerformer ?? null);
       })
       .finally(() => setLoading(false));
+
+    // Loaded separately so the table paints without waiting on the chart.
+    fetch('/api/history')
+      .then((res) => res.json())
+      .then(setHistory)
+      .catch(() => setHistory(null));
   }, []);
 
   const leader = rows[0]?.totalPoints ?? 0;
@@ -161,6 +169,8 @@ export default function HomePage() {
           })}
         </Box>
       )}
+
+      {history && <StandingsHistory history={history} />}
 
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
         <Box>

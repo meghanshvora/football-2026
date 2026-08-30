@@ -33,6 +33,10 @@ const STAT_LABELS: Record<string, string> = {
   penaltiesSaved: 'Penalties saved',
   penaltiesMissed: 'Penalties missed',
   bigChancesMissed: 'Big chances missed',
+  bigChancesCreated: 'Big chances created',
+  clearancesOffLine: 'Clearances off the line',
+  lastManTackles: 'Last-man tackles',
+  woodworkHits: 'Hit the woodwork',
   errorsLeadingToGoal: 'Errors leading to goal',
 };
 

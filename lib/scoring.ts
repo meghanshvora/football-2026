@@ -26,6 +26,10 @@ export function computeMatchPoints(
     | 'penaltiesConceded'
     | 'errorsLeadingToGoal'
     | 'bigChancesMissed'
+    | 'bigChancesCreated'
+    | 'clearancesOffLine'
+    | 'lastManTackles'
+    | 'woodworkHits'
     | 'tackles'
     | 'interceptions'
     | 'blocks'
@@ -112,6 +116,10 @@ export function computeMatchPoints(
     ['penaltiesConceded', stat.penaltiesConceded, rules.penaltyConcededPenalty],
     ['errorLeadingToGoal', stat.errorsLeadingToGoal, rules.errorLeadingToGoalPenalty],
     ['bigChancesMissed', stat.bigChancesMissed, rules.bigChanceMissedPenalty],
+    ['bigChancesCreated', stat.bigChancesCreated, rules.bigChanceCreatedPoints],
+    ['clearanceOffLine', stat.clearancesOffLine, rules.clearanceOffLinePoints],
+    ['lastManTackle', stat.lastManTackles, rules.lastManTacklePoints],
+    ['woodwork', stat.woodworkHits, rules.woodworkPoints],
     ['tackles', stat.tackles, rules.tacklePoints[position]],
     ['interceptions', stat.interceptions, rules.interceptionPoints[position]],
     ['blocks', stat.blocks, rules.blockPoints],
@@ -158,6 +166,10 @@ export const DEFAULT_SCORING_RULES: ScoringRulesPayload = {
   penaltyConcededPenalty: -2,
   errorLeadingToGoalPenalty: -3,
   bigChanceMissedPenalty: -1,
+  bigChanceCreatedPoints: 2,
+  clearanceOffLinePoints: 3,
+  lastManTacklePoints: 2,
+  woodworkPoints: 1,
   tacklePoints: { GK: 0.5, DEF: 0.5, MID: 1, FWD: 1 },
   interceptionPoints: { GK: 0.5, DEF: 0.5, MID: 1, FWD: 1.5 },
   blockPoints: 1,

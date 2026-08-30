@@ -326,6 +326,10 @@ export function mapPitchStatsToPlayerMatchStat(
   const interceptions = statNumber(row.stats, ['interceptions']);
   const blocks = statNumber(row.stats, ['shot_blocks']);
   const foulsCommitted = statNumber(row.stats, ['fouls']);
+  const bigChancesCreated = statNumber(row.stats, ['big_chance_created_team_title']);
+  const clearancesOffLine = statNumber(row.stats, ['clearance_off_the_line']);
+  const lastManTackles = statNumber(row.stats, ['last_man_tackle']);
+  const woodworkHits = statNumber(row.stats, ['shots_woodwork']);
 
   const isDefensive = position === 'GK' || position === 'DEF';
   // `?? `, not `||` — a real 0 (clean sheet) must not fall through to the team total.
@@ -351,6 +355,10 @@ export function mapPitchStatsToPlayerMatchStat(
     penaltiesConceded,
     errorsLeadingToGoal,
     bigChancesMissed,
+    bigChancesCreated,
+    clearancesOffLine,
+    lastManTackles,
+    woodworkHits,
     tackles,
     interceptions,
     blocks,

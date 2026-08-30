@@ -91,6 +91,52 @@ site until you rebuild:
 
 ---
 
+## Nightly automation (GitHub Actions)
+
+`.github/workflows/matchday.yml` runs `npm run matchday` automatically at
+**22:00, 01:00 and 04:00 UTC** every night, so results land without anyone
+pressing anything.
+
+It runs the CLI directly against Atlas rather than calling the website, which
+matters: Vercel's Hobby plan caps functions at 60 seconds and allows only **one
+cron per day** with up to an hour of drift. The Actions runner has neither limit,
+so a long back-fill cannot time out.
+
+### One-time setup
+
+Add four repository secrets — **Settings → Secrets and variables → Actions →
+New repository secret**. The values are the same ones you put into Vercel:
+
+| Secret | Value |
+|---|---|
+| `MONGODB_URI` | your Atlas connection string |
+| `MONGODB_DB_NAME` | `football_auction` |
+| `PITCH_API_KEY` | your Pitch API key |
+| `PITCH_API_SEASON` | `2026/2027` |
+
+`LEAGUE_ADMIN_TOKEN` is **not** needed here — the CLI talks to MongoDB directly
+and never goes through the website's auth.
+
+### Running it by hand
+
+**Actions → Matchday → Run workflow.** Do this once after adding the secrets to
+confirm they work; the schedule itself cannot be tested until it fires.
+
+### Things to know
+
+- **Scheduled workflows are disabled after 60 days of repository inactivity.**
+  Any commit, or one manual *Run workflow*, re-arms them. Mid-season this will
+  not come up; over a summer break it will.
+- GitHub schedules are best-effort and can be delayed under load. Three runs a
+  night makes that harmless.
+- Runs are idempotent — already-ingested fixtures are skipped — so a night with
+  no football costs a few seconds.
+- Cost: roughly 2 minutes per run, about 180 of the 2,000 free minutes a month.
+- The `matchday` concurrency group prevents two runs overlapping.
+
+You can still press **Run matchday sync** on `/manage` at any time; the two
+paths do exactly the same work.
+
 ## Running a matchday
 
 **After each round of matches**, open `/manage` and press **Run matchday sync**.
