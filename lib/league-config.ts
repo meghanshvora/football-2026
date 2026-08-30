@@ -117,10 +117,11 @@ export async function applyLeagueConfig(config = loadLeagueConfig()): Promise<Ap
   // --- manual adjustments ---
   // Reset every manual field first so removing a line from the config actually
   // removes its effect.
-  await db.collection(COLLECTIONS.playerMatchStats).updateMany(
-    {},
-    { $set: { penaltiesSaved: 0, penaltiesMissed: 0, ownGoalHatTrick: false, bonusPoints: 0, bonusNote: null } }
-  );
+  // Penalties saved/missed now come from the match feed, so they are no longer
+  // reset here — only the fields this file genuinely owns are cleared.
+  await db
+    .collection(COLLECTIONS.playerMatchStats)
+    .updateMany({}, { $set: { ownGoalHatTrick: false, bonusPoints: 0, bonusNote: null } });
 
   const fixtures = await db.collection<Fixture>(COLLECTIONS.fixtures).find({}).toArray();
 
@@ -166,6 +167,8 @@ export async function applyLeagueConfig(config = loadLeagueConfig()): Promise<Ap
     const count = adj.count ?? 1;
     const update: Partial<PlayerMatchStat> = {};
     switch (adj.type) {
+      // These are read from match data automatically; an entry here overrides
+      // it, for the rare case the provider is wrong.
       case 'penalty_saved':
         update.penaltiesSaved = count;
         break;

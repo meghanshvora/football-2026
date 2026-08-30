@@ -72,9 +72,17 @@ function toHit(doc: PitchPlayerIndexEntry, method: PlayerIndexHit['method']): Pl
 }
 
 /**
- * Tiered match: exact name, then accent-stripped name, then surname, then
- * substring. Earlier tiers short-circuit so a confident single hit is never
- * buried under fuzzy noise.
+ * Tiered match, confident tiers first.
+ *
+ * Order matters: an exact or accent-normalised match in the *other* league beats
+ * a surname match in the player's own league. Without that, a player who moves
+ * between La Liga and the Premier League can be blocked from linking by an
+ * unrelated namesake in the league he left — e.g. searching "Gabriel Jesus"
+ * within the Premier League finds "Igor Jesus" on surname and stops, even
+ * though an exact match exists in La Liga.
+ *
+ * Only exact/normalized hits are auto-applied by callers; surname and partial
+ * hits are surfaced for a human to choose from.
  */
 export async function searchIndexedPlayers(
   name: string,
@@ -86,32 +94,33 @@ export async function searchIndexedPlayers(
 
   const db = await getDb();
   const coll = db.collection<PitchPlayerIndexEntry>(COLLECTIONS.pitchPlayerIndex);
-  // Players move between the two leagues mid-window (Trent to Real Madrid,
-  // Rodri to Barcelona), so a league-scoped miss must fall back to both.
-  const leagueFilter = league ? { league } : {};
-
-  const exact = await coll.find({ ...leagueFilter, name: query }).toArray();
-  if (exact.length) return exact.map((d) => toHit(d, 'exact'));
-
+  const inLeague = league ? { league } : {};
   const normalized = normalizePlayerName(query);
-  const normHits = await coll.find({ ...leagueFilter, normalizedName: normalized }).toArray();
-  if (normHits.length) return normHits.map((d) => toHit(d, 'normalized'));
 
-  const surname = surnameOf(query);
-  if (surname.length >= 3) {
-    const surnameHits = await coll.find({ ...leagueFilter, surname }).limit(limit).toArray();
-    if (surnameHits.length) return surnameHits.map((d) => toHit(d, 'surname'));
+  // Tier 1-2: confident, own league then either league.
+  for (const scope of league ? [inLeague, {}] : [{}]) {
+    const exact = await coll.find({ ...scope, name: query }).toArray();
+    if (exact.length) return exact.map((d) => toHit(d, 'exact'));
+
+    const norm = await coll.find({ ...scope, normalizedName: normalized }).toArray();
+    if (norm.length) return norm.map((d) => toHit(d, 'normalized'));
   }
 
+  // Tier 3-4: fuzzy, own league then either league.
+  const surname = surnameOf(query);
   const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const partial = await coll
-    .find({ ...leagueFilter, normalizedName: { $regex: escaped, $options: 'i' } })
-    .limit(limit)
-    .toArray();
-  if (partial.length) return partial.map((d) => toHit(d, 'partial'));
+  for (const scope of league ? [inLeague, {}] : [{}]) {
+    if (surname.length >= 3) {
+      const bySurname = await coll.find({ ...scope, surname }).limit(limit).toArray();
+      if (bySurname.length) return bySurname.map((d) => toHit(d, 'surname'));
+    }
+    const partial = await coll
+      .find({ ...scope, normalizedName: { $regex: escaped, $options: 'i' } })
+      .limit(limit)
+      .toArray();
+    if (partial.length) return partial.map((d) => toHit(d, 'partial'));
+  }
 
-  // Nothing in the player's recorded league — retry across both before giving up.
-  if (league) return searchIndexedPlayers(name, undefined, limit);
   return [];
 }
 

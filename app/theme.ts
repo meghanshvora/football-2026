@@ -14,6 +14,31 @@ export const POSITION_COLORS: Record<string, string> = {
   FWD: '#ff5c7a',
 };
 
+/**
+ * One colour per fantasy team, assigned by a stable hash of the team name so
+ * every page agrees without needing a shared lookup — and a rename simply moves
+ * that team to a different colour rather than breaking anything.
+ */
+const TEAM_PALETTE = [
+  '#31d67f', // green
+  '#4aa8ff', // blue
+  '#ff5c7a', // pink
+  '#f0b429', // amber
+  '#b078ff', // violet
+  '#3fd8d0', // teal
+  '#ff8f4a', // orange
+  '#e05fd8', // magenta
+];
+
+export function teamColor(teamName: string | null | undefined): string {
+  if (!teamName) return '#8c97a5';
+  let hash = 0;
+  for (let i = 0; i < teamName.length; i += 1) {
+    hash = (hash * 31 + teamName.charCodeAt(i)) >>> 0;
+  }
+  return TEAM_PALETTE[hash % TEAM_PALETTE.length];
+}
+
 const theme = createTheme({
   palette: {
     mode: 'dark',

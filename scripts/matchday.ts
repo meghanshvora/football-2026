@@ -34,7 +34,9 @@ async function main() {
   const { getLeaderboard, getPlayerScores } = await import('../lib/aggregation');
   const { applyLeagueConfig } = await import('../lib/league-config');
   const { recalculateAllPoints } = await import('../lib/recalculate');
-  const { auditSquads, syncPlayerClubs } = await import('../lib/audit');
+  const { auditSquads, markBackfilled, playersNeedingBackfill, syncPlayerClubs } = await import(
+    '../lib/audit'
+  );
   const { LEAGUE_FULL_NAME } = await import('../lib/branding');
   const { ensureCompetitionsConfigured } = await import('../lib/competitions');
 
@@ -71,11 +73,24 @@ async function main() {
   }
 
   if (newlyMapped.length) {
-    console.log(`\n=== NEWLY MAPPED (${newlyMapped.length}) ===`);
+    console.log(`\n=== NEWLY LINKED (${newlyMapped.length}) ===`);
     newlyMapped.forEach((m) => console.log(`  ${m}`));
-    console.log('Re-ingesting so their earlier matches are counted...');
-    const backfill = await runSeasonSync({ force: true });
-    console.log(`  back-filled ${backfill.statsWritten} stat lines`);
+  }
+
+  // Anyone linked but never swept — newly linked above, or added by hand with a
+  // Pitch ID already known — needs one pass over the fixtures we already
+  // processed, otherwise the matches they played before we knew them are lost.
+  const pending = await playersNeedingBackfill();
+  if (pending.length) {
+    console.log(`\n=== BACK-FILL (${pending.length} players) ===`);
+    console.log(`  ${pending.map((p) => p.name).join(', ')}`);
+    try {
+      const backfill = await runSeasonSync({ force: true });
+      console.log(`  re-read ${backfill.fixturesProcessed} fixtures, ${backfill.statsWritten} stat lines`);
+      await markBackfilled();
+    } catch (err) {
+      console.log(`  ! back-fill failed, re-run to retry: ${String(err)}`);
+    }
   }
 
   // Transfers move players between clubs and, in this dataset, between the two

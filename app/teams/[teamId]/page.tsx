@@ -7,7 +7,8 @@ import Paper from '@mui/material/Paper';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import AppShell from '@/components/AppShell';
-import { CaptainChip, Points, PositionChip } from '@/components/Bits';
+import { CaptainChip, PlayerName, Points, PositionChip, TeamDot } from '@/components/Bits';
+import { teamColor } from '@/app/theme';
 
 type TeamDetail = {
   team: { id: string; name: string; owners: string[]; purseSpent: number; totalPoints: number };
@@ -16,6 +17,7 @@ type TeamDetail = {
     name: string;
     position: string;
     league: string;
+    club: string | null;
     isCaptain: boolean;
     isViceCaptain: boolean;
     mapped: boolean;
@@ -60,26 +62,29 @@ export default function TeamPage({ params }: { params: { teamId: string } }) {
 
   return (
     <AppShell>
-      <Paper sx={{ p: { xs: 2.5, md: 3.5 }, mb: 3 }}>
+      <Paper sx={{ p: { xs: 2, md: 3.5 }, mb: 3 }}>
         <Typography variant="overline" color="text.secondary">
           {data.team.owners.join(' & ')}
         </Typography>
-        <Typography variant="h4" sx={{ mt: 0.5 }}>
-          {data.team.name}
-        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, mt: 0.5 }}>
+          <TeamDot teamName={data.team.name} />
+          <Typography variant="h4" sx={{ color: teamColor(data.team.name) }}>
+            {data.team.name}
+          </Typography>
+        </Box>
         <Box
           sx={{
             mt: 3,
             display: 'grid',
             gap: 2,
-            gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, 1fr)' },
+            gridTemplateColumns: { xs: 'repeat(3, 1fr)', sm: 'repeat(3, 1fr)' },
           }}
         >
           <Box>
             <Typography variant="overline" color="text.secondary" sx={{ display: 'block' }}>
               Total points
             </Typography>
-            <Typography sx={{ fontSize: '1.8rem', fontWeight: 800, color: 'primary.main', lineHeight: 1.1 }}>
+            <Typography sx={{ fontSize: { xs: '1.4rem', md: '1.8rem' }, fontWeight: 800, color: teamColor(data.team.name), lineHeight: 1.1 }}>
               {data.team.totalPoints.toFixed(1)}
             </Typography>
           </Box>
@@ -87,7 +92,7 @@ export default function TeamPage({ params }: { params: { teamId: string } }) {
             <Typography variant="overline" color="text.secondary" sx={{ display: 'block' }}>
               Squad
             </Typography>
-            <Typography sx={{ fontSize: '1.8rem', fontWeight: 800, lineHeight: 1.1 }}>
+            <Typography sx={{ fontSize: { xs: '1.4rem', md: '1.8rem' }, fontWeight: 800, lineHeight: 1.1 }}>
               {data.players.length}
             </Typography>
           </Box>
@@ -95,7 +100,7 @@ export default function TeamPage({ params }: { params: { teamId: string } }) {
             <Typography variant="overline" color="text.secondary" sx={{ display: 'block' }}>
               Purse spent
             </Typography>
-            <Typography sx={{ fontSize: '1.8rem', fontWeight: 800, lineHeight: 1.1 }}>
+            <Typography sx={{ fontSize: { xs: '1.4rem', md: '1.8rem' }, fontWeight: 800, lineHeight: 1.1 }}>
               {data.team.purseSpent}
               <Typography component="span" color="text.secondary" sx={{ fontSize: '1rem', ml: 0.5 }}>
                 / 180 Cr
@@ -122,9 +127,10 @@ export default function TeamPage({ params }: { params: { teamId: string } }) {
                 sx={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 1.5,
-                  px: 1.5,
+                  gap: 1.25,
+                  px: { xs: 1, md: 1.5 },
                   py: 1.15,
+                  minHeight: 48,
                   textDecoration: 'none',
                   borderRadius: 1,
                   '&:hover': { bgcolor: 'rgba(255,255,255,0.04)' },
@@ -132,15 +138,15 @@ export default function TeamPage({ params }: { params: { teamId: string } }) {
               >
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                    <Typography sx={{ fontWeight: 600 }} noWrap>
-                      {p.name}
-                    </Typography>
+                    <PlayerName name={p.name} teamName={data.team.name} />
                     <CaptainChip isCaptain={p.isCaptain} isViceCaptain={p.isViceCaptain} />
                   </Box>
                   <Typography variant="caption" color="text.secondary">
+                    {p.club ?? 'club unknown'}
+                    {' · '}
                     {p.mapped
                       ? `${p.matchdays.length} appearance${p.matchdays.length === 1 ? '' : 's'}`
-                      : 'not linked — cannot score'}
+                      : 'club unconfirmed, no appearances yet'}
                   </Typography>
                 </Box>
 
@@ -155,7 +161,7 @@ export default function TeamPage({ params }: { params: { teamId: string } }) {
                           width: 6,
                           height: h,
                           borderRadius: 0.5,
-                          bgcolor: m.finalPoints < 0 ? 'error.main' : 'primary.main',
+                          bgcolor: m.finalPoints < 0 ? 'error.main' : teamColor(data.team.name),
                           opacity: 0.85,
                         }}
                       />

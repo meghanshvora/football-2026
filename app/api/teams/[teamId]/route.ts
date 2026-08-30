@@ -56,6 +56,7 @@ export async function GET(_request: Request, context: { params: { teamId: string
       name: string;
       position: string;
       league: string;
+      club: string | null;
       isCaptain: boolean;
       isViceCaptain: boolean;
       mapped: boolean;
@@ -78,6 +79,7 @@ export async function GET(_request: Request, context: { params: { teamId: string
       name: player.name,
       position: player.position,
       league: player.league,
+      club: clubMap.get(player.clubId.toString())?.name ?? null,
       isCaptain: squadEntry.isCaptain,
       isViceCaptain: squadEntry.isViceCaptain,
       mapped: Boolean(player.pitchId),
@@ -118,6 +120,7 @@ export async function GET(_request: Request, context: { params: { teamId: string
       name: player.name,
       position: player.position,
       league: player.league,
+      club: clubMap.get(player.clubId.toString())?.name ?? null,
       isCaptain: entry.isCaptain,
       isViceCaptain: entry.isViceCaptain,
       mapped: Boolean(player.pitchId),

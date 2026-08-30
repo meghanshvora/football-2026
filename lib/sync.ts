@@ -207,8 +207,6 @@ async function processFixture(
     const { breakdown, rawPoints } = computeMatchPoints(
       {
         ...mapped,
-        penaltiesSaved: existingManual?.penaltiesSaved ?? 0,
-        penaltiesMissed: existingManual?.penaltiesMissed ?? 0,
         ownGoalHatTrick: existingManual?.ownGoalHatTrick ?? false,
         bonusPoints: existingManual?.bonusPoints ?? 0,
       },
@@ -321,14 +319,14 @@ export async function runSeasonSync(options?: {
   const db = await getDb();
   const competitions = await getCompetitions();
 
+  const existingFixtures = await db
+    .collection<Fixture>(COLLECTIONS.fixtures)
+    .find({}, { projection: { pitchId: 1, round: 1, statsProcessed: 1 } })
+    .toArray();
   const processed = new Set(
-    (
-      await db
-        .collection<Fixture>(COLLECTIONS.fixtures)
-        .find({ statsProcessed: true }, { projection: { pitchId: 1 } })
-        .toArray()
-    ).map((f) => f.pitchId)
+    existingFixtures.filter((f) => f.statsProcessed).map((f) => f.pitchId)
   );
+  const knownRound = new Map(existingFixtures.map((f) => [f.pitchId, f.round ?? null]));
 
   const candidates: Array<{ match: PitchMatch; competition: Competition; round: string | null }> = [];
 
@@ -355,12 +353,16 @@ export async function runSeasonSync(options?: {
     );
 
     for (const match of pending) {
-      // round_name only exists on the match resource, not the league list.
-      let round: string | null = null;
-      try {
-        round = (await fetchMatch(match.id)).round_name ?? null;
-      } catch {
-        // Round is presentational; a failure here must not block scoring.
+      // round_name only exists on the match resource, not the league list, so
+      // it costs an extra request per fixture — skip it when we already know it
+      // (which is always the case on a forced re-ingest).
+      let round = knownRound.get(match.id) ?? null;
+      if (round === null) {
+        try {
+          round = (await fetchMatch(match.id)).round_name ?? null;
+        } catch {
+          // Round is presentational; a failure here must not block scoring.
+        }
       }
       if (options?.round && round !== options.round) continue;
       candidates.push({ match, competition, round });

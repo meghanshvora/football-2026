@@ -50,7 +50,7 @@ function buildRows(r: ScoringRulesPayload): Array<{ group: string; rows: Row[] }
       group: 'Attacking',
       rows: [
         { action: 'Goal scored', values: fromPositional(r.goalPoints), source: 'auto' },
-        { action: 'Assist', values: all(r.assistPoints), source: 'auto' },
+        { action: 'Assist', values: fromPositional(r.assistPoints), source: 'auto' },
         {
           action: 'Hat-trick',
           note: '3 or more goals in a match',
@@ -65,7 +65,14 @@ function buildRows(r: ScoringRulesPayload): Array<{ group: string; rows: Row[] }
         },
         { action: 'Chance created', values: all(r.chanceCreatedPoints), source: 'auto' },
         { action: 'Shot on target', values: all(r.shotOnTargetPoints), source: 'auto' },
-        { action: 'Successful dribble', values: all(r.dribblePoints), source: 'auto' },
+        { action: 'Successful dribble', values: fromPositional(r.dribblePoints), source: 'auto' },
+        { action: 'Penalty won', values: all(r.penaltyWonPoints), source: 'auto' },
+        {
+          action: 'Big chance missed',
+          note: 'clear opportunity not taken',
+          values: all(r.bigChanceMissedPenalty),
+          source: 'auto',
+        },
       ],
     },
     {
@@ -96,17 +103,17 @@ function buildRows(r: ScoringRulesPayload): Array<{ group: string; rows: Row[] }
           values: only({ GK: r.goalConcededPenalty, DEF: r.goalConcededPenalty }),
           source: 'auto',
         },
-        {
-          action: 'Penalty saved',
-          values: only({ GK: r.penaltySavedPoints }),
-          source: 'manual',
-        },
+        { action: 'Penalty saved', values: only({ GK: r.penaltySavedPoints }), source: 'auto' },
+        { action: 'Tackle', values: fromPositional(r.tacklePoints), source: 'auto' },
+        { action: 'Interception', values: fromPositional(r.interceptionPoints), source: 'auto' },
+        { action: 'Block', values: all(r.blockPoints), source: 'auto' },
       ],
     },
     {
       group: 'Discipline & bonus',
       rows: [
-        { action: 'Yellow card', values: all(r.yellowCardPenalty), source: 'auto' },
+        { action: 'Foul committed', values: all(r.foulPenalty), source: 'auto' },
+        { action: 'Yellow card', values: fromPositional(r.yellowCardPenalty), source: 'auto' },
         { action: 'Red card', values: all(r.redCardPenalty), source: 'auto' },
         { action: 'Own goal', values: all(r.ownGoalPenalty), source: 'auto' },
         {
@@ -115,11 +122,18 @@ function buildRows(r: ScoringRulesPayload): Array<{ group: string; rows: Row[] }
           values: all(r.ownGoalHatTrickPenalty),
           source: 'manual',
         },
-        { action: 'Penalty missed', values: all(r.penaltyMissedPenalty), source: 'manual' },
+        { action: 'Penalty missed', values: all(r.penaltyMissedPenalty), source: 'auto' },
+        { action: 'Penalty conceded', values: all(r.penaltyConcededPenalty), source: 'auto' },
+        {
+          action: 'Error leading to goal',
+          note: 'mistake directly causes a goal',
+          values: all(r.errorLeadingToGoalPenalty),
+          source: 'auto',
+        },
         {
           action: 'Man of the Match',
           note: 'highest match rating, awarded automatically',
-          values: all(r.motmBonus),
+          values: fromPositional(r.motmBonus),
           source: 'auto',
         },
       ],
@@ -206,13 +220,13 @@ export default function RulesPage() {
           <Typography variant="overline" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
             {group.group}
           </Typography>
-          <Paper sx={{ overflowX: 'auto' }}>
+          <Paper className="scroll-x">
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ minWidth: 200 }}>Action</TableCell>
+                  <TableCell sx={{ minWidth: 170 }}>Action</TableCell>
                   {POSITIONS.map((p) => (
-                    <TableCell key={p} align="center" sx={{ width: 80 }}>
+                    <TableCell key={p} align="center" sx={{ width: 62 }}>
                       {p}
                     </TableCell>
                   ))}
@@ -316,8 +330,8 @@ export default function RulesPage() {
       </Box>
 
       <Typography variant="caption" color="text.secondary" sx={{ mt: 3, display: 'block' }}>
-        Actions marked <strong>entered by hand</strong> have no source in the match data provider and
-        are recorded manually. Everything else is calculated automatically from match stats.
+        Every action above is calculated automatically from match data. Only an own-goal hat-trick
+        needs confirming by hand, because the &minus;30 is severe enough to warrant it.
       </Typography>
     </AppShell>
   );

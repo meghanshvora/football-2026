@@ -286,10 +286,11 @@ export function extractRating(row: PitchMatchPlayer): number | null {
  * events carry the `team_id` of the team that BENEFITED, not the scorer's team,
  * so attribution keys strictly off `player.id`.
  *
- * Penalties saved and penalties missed have no source in this API — no
- * `saved_penalties` stat key exists and the event feed only emits
- * `goal | yellowcard | redcard | substitution`. Both stay at zero here and are
- * fed by manual admin adjustments instead.
+ * Penalties saved and missed come from the stat groups (`saved_penalties`,
+ * `missed_penalty`) rather than the event feed, which only emits
+ * `goal | yellowcard | redcard | substitution`. Both keys are sparse — they
+ * only appear on a row when the player actually did it — so a missing key
+ * legitimately means zero.
  */
 export function mapPitchStatsToPlayerMatchStat(
   row: PitchMatchPlayer,
@@ -315,6 +316,16 @@ export function mapPitchStatsToPlayerMatchStat(
   const saves = statNumber(row.stats, ['saves']);
   const clearances = statNumber(row.stats, ['clearances']);
   const ballsRecovered = statNumber(row.stats, ['recoveries']);
+  const penaltiesSaved = statNumber(row.stats, ['saved_penalties']);
+  const penaltiesMissed = statNumber(row.stats, ['missed_penalty']);
+  const penaltiesWon = statNumber(row.stats, ['penalties_won']);
+  const penaltiesConceded = statNumber(row.stats, ['conceded_penalties']);
+  const errorsLeadingToGoal = statNumber(row.stats, ['errors_led_to_goal']);
+  const bigChancesMissed = statNumber(row.stats, ['big_chance_missed_title']);
+  const tackles = statNumber(row.stats, ['matchstats.headers.tackles']);
+  const interceptions = statNumber(row.stats, ['interceptions']);
+  const blocks = statNumber(row.stats, ['shot_blocks']);
+  const foulsCommitted = statNumber(row.stats, ['fouls']);
 
   const isDefensive = position === 'GK' || position === 'DEF';
   // `?? `, not `||` — a real 0 (clean sheet) must not fall through to the team total.
@@ -334,8 +345,16 @@ export function mapPitchStatsToPlayerMatchStat(
     saves,
     clearances,
     ballsRecovered,
-    penaltiesSaved: 0,
-    penaltiesMissed: 0,
+    penaltiesSaved,
+    penaltiesMissed,
+    penaltiesWon,
+    penaltiesConceded,
+    errorsLeadingToGoal,
+    bigChancesMissed,
+    tackles,
+    interceptions,
+    blocks,
+    foulsCommitted,
     goalsConceded,
     ownGoals,
     yellowCards,

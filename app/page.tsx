@@ -7,7 +7,8 @@ import Paper from '@mui/material/Paper';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import AppShell from '@/components/AppShell';
-import { CaptainChip, Movement, PositionChip } from '@/components/Bits';
+import { Movement, PlayerName, PositionChip, TeamDot } from '@/components/Bits';
+import { teamColor } from '@/app/theme';
 
 type Row = {
   teamId: string;
@@ -71,24 +72,24 @@ export default function HomePage() {
                 component={Link}
                 href={`/teams/${row.teamId}`}
                 sx={{
-                  p: { xs: 2, md: 2.5 },
+                  p: { xs: 1.75, md: 2.5 },
                   display: 'block',
                   textDecoration: 'none',
                   position: 'relative',
                   overflow: 'hidden',
                   transition: 'border-color .15s, transform .15s',
-                  borderColor: isLeader ? 'rgba(49,214,127,0.35)' : undefined,
-                  '&:hover': { borderColor: 'primary.main', transform: 'translateY(-1px)' },
+                  borderColor: isLeader ? `${teamColor(row.name)}55` : undefined,
+                  '&:hover': { borderColor: teamColor(row.name), transform: 'translateY(-1px)' },
                 }}
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                   <Typography
                     sx={{
-                      width: 34,
-                      fontSize: '1.5rem',
+                      width: { xs: 26, md: 34 },
+                      fontSize: { xs: '1.25rem', md: '1.5rem' },
                       fontWeight: 800,
                       lineHeight: 1,
-                      color: isLeader ? 'primary.main' : 'text.secondary',
+                      color: isLeader ? teamColor(row.name) : 'text.secondary',
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
@@ -97,7 +98,15 @@ export default function HomePage() {
 
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Typography sx={{ fontWeight: 700, fontSize: '1.05rem' }} noWrap>
+                      <TeamDot teamName={row.name} />
+                      <Typography
+                        sx={{
+                          fontWeight: 700,
+                          fontSize: { xs: '0.95rem', md: '1.05rem' },
+                          color: teamColor(row.name),
+                        }}
+                        noWrap
+                      >
                         {row.name}
                       </Typography>
                       <Movement value={row.movement} />
@@ -110,7 +119,7 @@ export default function HomePage() {
                   <Box sx={{ textAlign: 'right' }}>
                     <Typography
                       sx={{
-                        fontSize: '1.6rem',
+                        fontSize: { xs: '1.3rem', md: '1.6rem' },
                         fontWeight: 800,
                         lineHeight: 1,
                         fontVariantNumeric: 'tabular-nums',
@@ -143,9 +152,7 @@ export default function HomePage() {
                       width: `${share * 100}%`,
                       height: '100%',
                       borderRadius: 3,
-                      background: isLeader
-                        ? 'linear-gradient(90deg,#31d67f,#8ef0bb)'
-                        : 'linear-gradient(90deg,#2f6f52,#4aa8ff)',
+                      background: `linear-gradient(90deg, ${teamColor(row.name)}, ${teamColor(row.name)}66)`,
                     }}
                   />
                 </Box>
@@ -169,9 +176,9 @@ export default function HomePage() {
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
                   <PositionChip position={top.position} />
-                  <Typography sx={{ fontWeight: 700, fontSize: '1.1rem' }}>{top.name}</Typography>
+                  <PlayerName name={top.name} teamName={top.teamName} />
                 </Box>
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                <Typography variant="body2" sx={{ mt: 0.5, color: teamColor(top.teamName) }}>
                   {top.teamName}
                 </Typography>
                 <Typography
@@ -194,10 +201,13 @@ export default function HomePage() {
             </Typography>
             <Box sx={{ mt: 1.5, display: 'grid', gap: 1 }}>
               {rows.slice(1).map((row) => (
-                <Box key={row.teamId} sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <Typography variant="body2" color="text.secondary" noWrap>
-                    {row.name}
-                  </Typography>
+                <Box key={row.teamId} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, minWidth: 0 }}>
+                    <TeamDot teamName={row.name} />
+                    <Typography variant="body2" sx={{ color: teamColor(row.name) }} noWrap>
+                      {row.name}
+                    </Typography>
+                  </Box>
                   <Typography variant="body2" sx={{ fontWeight: 700, color: 'error.main' }}>
                     −{(leader - row.totalPoints).toFixed(1)}
                   </Typography>

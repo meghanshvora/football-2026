@@ -165,3 +165,28 @@ export async function auditSquads(): Promise<SquadAudit[]> {
 
   return out;
 }
+
+/**
+ * Players who are linked to Pitch but have never been swept by a forced
+ * re-ingest. A player added or linked mid-season has usually already appeared
+ * in fixtures we marked processed, so their history is invisible until we
+ * re-read those fixtures once.
+ */
+export async function playersNeedingBackfill(): Promise<Player[]> {
+  const db = await getDb();
+  return db
+    .collection<Player>(COLLECTIONS.players)
+    .find({ pitchId: { $ne: null }, backfilledAt: { $exists: false } })
+    .toArray();
+}
+
+export async function markBackfilled(): Promise<number> {
+  const db = await getDb();
+  const result = await db
+    .collection<Player>(COLLECTIONS.players)
+    .updateMany(
+      { pitchId: { $ne: null }, backfilledAt: { $exists: false } },
+      { $set: { backfilledAt: new Date() } }
+    );
+  return result.modifiedCount;
+}

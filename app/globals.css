@@ -23,3 +23,24 @@ body {
 ::-webkit-scrollbar-track { background: #07090c; }
 ::-webkit-scrollbar-thumb { background: #232a33; border-radius: 6px; }
 ::-webkit-scrollbar-thumb:hover { background: #313a46; }
+
+/* Respect notch / home-indicator insets now that viewportFit is "cover". */
+body {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* Stop iOS inflating text in landscape. */
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Anything wide (tables, code) scrolls inside its own box, never the page. */
+.scroll-x {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 600px) {
+  ::-webkit-scrollbar { width: 0; height: 0; }
+}

@@ -3,7 +3,57 @@
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
 import Typography from '@mui/material/Typography';
-import { POSITION_COLORS } from '@/app/theme';
+import { POSITION_COLORS, teamColor } from '@/app/theme';
+
+/**
+ * Player name tinted by the fantasy team that owns him, so a mixed list makes
+ * ownership obvious at a glance. Position stays readable from the pill beside it.
+ */
+export function PlayerName({
+  name,
+  teamName,
+  bold = true,
+}: {
+  name: string;
+  teamName?: string | null;
+  bold?: boolean;
+}) {
+  return (
+    <Typography
+      component="span"
+      sx={{ color: teamColor(teamName), fontWeight: bold ? 700 : 600 }}
+      noWrap
+    >
+      {name}
+    </Typography>
+  );
+}
+
+/** Small colour dot identifying a fantasy team. */
+export function TeamDot({ teamName }: { teamName: string | null | undefined }) {
+  return (
+    <Box
+      component="span"
+      sx={{
+        width: 8,
+        height: 8,
+        borderRadius: '50%',
+        flexShrink: 0,
+        bgcolor: teamColor(teamName),
+        boxShadow: `0 0 8px ${teamColor(teamName)}66`,
+      }}
+    />
+  );
+}
+
+/** Team name in its own colour. */
+export function TeamName({ name, bold = true }: { name: string | null; bold?: boolean }) {
+  return (
+    <Typography component="span" sx={{ color: teamColor(name), fontWeight: bold ? 700 : 600 }} noWrap>
+      {name ?? '—'}
+    </Typography>
+  );
+}
 
 /** Position pill, colour-coded consistently everywhere a player is listed. */
 export function PositionChip({ position }: { position: string }) {

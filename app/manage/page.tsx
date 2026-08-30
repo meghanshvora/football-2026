@@ -11,13 +11,17 @@ import Paper from '@mui/material/Paper';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import AppShell from '@/components/AppShell';
-import { PositionChip } from '@/components/Bits';
+import { PlayerName, PositionChip, TeamDot } from '@/components/Bits';
+import { teamColor } from '@/app/theme';
 
 type SquadPlayer = {
   entryId: string;
   playerId: string;
   name: string;
   position: string;
+  club: string | null;
+  league: string | null;
+  mapped: boolean;
   isCaptain: boolean;
   isViceCaptain: boolean;
 };
@@ -198,7 +202,7 @@ export default function ManagePage() {
       >
         <Typography variant="h4">Manage</Typography>
         <Box sx={{ display: 'flex', gap: 1 }}>
-          <Button variant="contained" onClick={runSync} disabled={busy}>
+          <Button variant="contained" onClick={runSync} disabled={busy} sx={{ minHeight: 42 }}>
             {busy ? 'Working…' : 'Run matchday sync'}
           </Button>
           <Button
@@ -267,8 +271,11 @@ export default function ManagePage() {
           const viceId = team.squad.find((p) => p.isViceCaptain)?.playerId ?? '';
           return (
             <Paper key={team.teamId} sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, flexWrap: 'wrap' }}>
-                <Typography variant="h6">{team.name}</Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, flexWrap: 'wrap' }}>
+                <TeamDot teamName={team.name} />
+                <Typography variant="h6" sx={{ color: teamColor(team.name) }}>
+                  {team.name}
+                </Typography>
                 <Typography variant="body2" color="text.secondary">
                   {team.owners.join(' & ')}
                 </Typography>
@@ -293,6 +300,48 @@ export default function ManagePage() {
                   Not yet linked (score 0 until they play): {team.unmapped.join(', ')}
                 </Alert>
               )}
+
+              <Divider sx={{ my: 2 }} />
+
+              <Typography variant="overline" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                Squad — check each name against the club he was bought from. Italic clubs are
+                unconfirmed: that player has not featured yet, so it is only what the sheet said.
+              </Typography>
+              <Box
+                sx={{
+                  display: 'grid',
+                  gap: 0.5,
+                  gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                  mb: 2,
+                }}
+              >
+                {team.squad.map((p) => (
+                  <Box
+                    key={p.playerId}
+                    sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.3 }}
+                  >
+                    <PositionChip position={p.position} />
+                    <PlayerName name={p.name} teamName={team.name} bold={false} />
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      noWrap
+                      sx={{ flex: 1, fontStyle: p.mapped ? 'normal' : 'italic' }}
+                      title={p.mapped ? 'Confirmed from match data' : 'Not confirmed — no appearances yet'}
+                    >
+                      {p.club ?? 'club unknown'}
+                    </Typography>
+                    {!p.mapped && (
+                      <Chip
+                        label="unconfirmed"
+                        size="small"
+                        color="warning"
+                        sx={{ height: 16, fontSize: '0.58rem' }}
+                      />
+                    )}
+                  </Box>
+                ))}
+              </Box>
 
               <Divider sx={{ my: 2 }} />
 
@@ -329,7 +378,7 @@ export default function ManagePage() {
                     <MenuItem value="">— none —</MenuItem>
                     {team.squad.map((p) => (
                       <MenuItem key={p.playerId} value={p.playerId} disabled={p.playerId === viceId}>
-                        {p.name} ({p.position})
+                        {p.name} ({p.position}) — {p.club ?? 'unknown club'}
                       </MenuItem>
                     ))}
                   </TextField>
@@ -347,7 +396,7 @@ export default function ManagePage() {
                         value={p.playerId}
                         disabled={p.playerId === captainId}
                       >
-                        {p.name} ({p.position})
+                        {p.name} ({p.position}) — {p.club ?? 'unknown club'}
                       </MenuItem>
                     ))}
                   </TextField>

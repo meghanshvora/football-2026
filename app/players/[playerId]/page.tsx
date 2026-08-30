@@ -8,7 +8,72 @@ import Paper from '@mui/material/Paper';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import AppShell from '@/components/AppShell';
-import { BreakdownPills, CaptainChip, PositionChip } from '@/components/Bits';
+import Collapse from '@mui/material/Collapse';
+import { BreakdownPills, CaptainChip, PlayerName, PositionChip } from '@/components/Bits';
+
+const STAT_LABELS: Record<string, string> = {
+  goals: 'Goals',
+  assists: 'Assists',
+  shotsOnTarget: 'Shots on target',
+  chancesCreated: 'Chances created',
+  dribbles: 'Dribbles',
+  tackles: 'Tackles',
+  interceptions: 'Interceptions',
+  blocks: 'Blocks',
+  clearances: 'Clearances',
+  recoveries: 'Recoveries',
+  saves: 'Saves',
+  goalsConceded: 'Goals conceded',
+  foulsCommitted: 'Fouls',
+  yellowCards: 'Yellow cards',
+  redCards: 'Red cards',
+  ownGoals: 'Own goals',
+  penaltiesWon: 'Penalties won',
+  penaltiesConceded: 'Penalties conceded',
+  penaltiesSaved: 'Penalties saved',
+  penaltiesMissed: 'Penalties missed',
+  bigChancesMissed: 'Big chances missed',
+  errorsLeadingToGoal: 'Errors leading to goal',
+};
+
+/** Season stat grid. Zero rows are hidden so the panel stays readable. */
+function StatGrid({ stats }: { stats: Record<string, number> }) {
+  const entries = Object.entries(stats).filter(([, v]) => v !== 0);
+  if (!entries.length) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        No recorded actions yet.
+      </Typography>
+    );
+  }
+  return (
+    <Box
+      sx={{
+        display: 'grid',
+        gap: 1,
+        gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)', md: 'repeat(4, 1fr)' },
+      }}
+    >
+      {entries.map(([k, v]) => (
+        <Box
+          key={k}
+          sx={{
+            p: 1.2,
+            borderRadius: 1.5,
+            border: '1px solid',
+            borderColor: 'divider',
+            bgcolor: 'rgba(255,255,255,0.02)',
+          }}
+        >
+          <Typography sx={{ fontSize: '1.15rem', fontWeight: 800, lineHeight: 1.1 }}>{v}</Typography>
+          <Typography variant="caption" color="text.secondary">
+            {STAT_LABELS[k] ?? k}
+          </Typography>
+        </Box>
+      ))}
+    </Box>
+  );
+}
 
 type Detail = {
   player: {
@@ -26,6 +91,11 @@ type Detail = {
     appearances: number;
     totalRaw: number;
     totalPoints: number;
+    minutesPlayed: number;
+    averageRating: number | null;
+    motmCount: number;
+    bestMatch: { round: string | null; points: number; match: string } | null;
+    seasonStats: Record<string, number>;
   };
   matches: Array<{
     fixtureId: string;
@@ -40,6 +110,7 @@ type Detail = {
     minutesPlayed: number;
     rating: number | null;
     isMotm: boolean;
+    stats: Record<string, number>;
   }>;
 };
 
@@ -67,6 +138,7 @@ function Stat({ label, value, accent }: { label: string; value: string; accent?:
 export default function PlayerPage({ params }: { params: { playerId: string } }) {
   const [data, setData] = useState<Detail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     fetch(`/api/players/${params.playerId}`)
@@ -97,10 +169,12 @@ export default function PlayerPage({ params }: { params: { playerId: string } })
 
   return (
     <AppShell>
-      <Paper sx={{ p: { xs: 2.5, md: 3.5 }, mb: 3 }}>
+      <Paper sx={{ p: { xs: 2, md: 3.5 }, mb: 3 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
           <PositionChip position={player.position} />
-          <Typography variant="h4">{player.name}</Typography>
+          <Typography variant="h4" component="span">
+            <PlayerName name={player.name} teamName={player.teamName} />
+          </Typography>
           <CaptainChip isCaptain={player.isCaptain} isViceCaptain={player.isViceCaptain} />
         </Box>
 
@@ -134,7 +208,7 @@ export default function PlayerPage({ params }: { params: { playerId: string } })
             mt: 3,
             display: 'grid',
             gap: 2,
-            gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(4, 1fr)' },
+            gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)' },
           }}
         >
           <Stat label="Total points" value={player.totalPoints.toFixed(1)} accent />
@@ -143,11 +217,28 @@ export default function PlayerPage({ params }: { params: { playerId: string } })
             label="Per match"
             value={player.appearances ? (player.totalPoints / player.appearances).toFixed(1) : '—'}
           />
+          <Stat label="Minutes" value={String(player.minutesPlayed)} />
+          <Stat
+            label="Avg rating"
+            value={player.averageRating != null ? player.averageRating.toFixed(2) : '—'}
+          />
+          <Stat label="MOTM" value={String(player.motmCount)} />
+          <Stat
+            label="Best week"
+            value={player.bestMatch ? `${player.bestMatch.points.toFixed(0)}` : '—'}
+          />
           <Stat
             label="Multiplier"
             value={player.multiplier === 1 ? '1x' : `${player.multiplier}x`}
           />
         </Box>
+      </Paper>
+
+      <Paper sx={{ p: { xs: 2, md: 2.5 }, mb: 3 }}>
+        <Typography variant="overline" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
+          Season stats
+        </Typography>
+        <StatGrid stats={player.seasonStats} />
       </Paper>
 
       <Typography variant="h6" sx={{ mb: 1.5 }}>
@@ -242,6 +333,25 @@ export default function PlayerPage({ params }: { params: { playerId: string } })
                 </Box>
 
                 <BreakdownPills breakdown={m.breakdown} />
+
+                <Box
+                  onClick={() => setOpen((o) => ({ ...o, [m.fixtureId]: !o[m.fixtureId] }))}
+                  sx={{
+                    mt: 1.25,
+                    cursor: 'pointer',
+                    color: 'text.secondary',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    userSelect: 'none',
+                  }}
+                >
+                  {open[m.fixtureId] ? '▾ Hide match stats' : '▸ Show match stats'}
+                </Box>
+                <Collapse in={Boolean(open[m.fixtureId])}>
+                  <Box sx={{ mt: 1.25 }}>
+                    <StatGrid stats={m.stats} />
+                  </Box>
+                </Collapse>
               </Paper>
             );
           })}

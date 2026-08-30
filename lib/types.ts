@@ -29,6 +29,10 @@ export interface Player {
   clubId: ObjectId;
   league: LeagueName;
   position: PlayerPosition;
+  /** Set once a forced re-ingest has swept this player's earlier fixtures.
+   *  Absent on a player added or linked mid-season, which is what triggers
+   *  the back-fill that collects the matches they played before we knew them. */
+  backfilledAt?: Date;
 }
 
 export interface Fixture {
@@ -63,6 +67,15 @@ export interface PlayerMatchStat {
   ballsRecovered: number;
   penaltiesSaved: number;
   penaltiesMissed: number;
+  /** Recorded for every player but only scored if the matching rule is non-zero. */
+  penaltiesWon: number;
+  penaltiesConceded: number;
+  errorsLeadingToGoal: number;
+  bigChancesMissed: number;
+  tackles: number;
+  interceptions: number;
+  blocks: number;
+  foulsCommitted: number;
   goalsConceded: number;
   ownGoals: number;
   yellowCards: number;
@@ -99,12 +112,12 @@ export interface SquadEntry {
 
 export interface ScoringRulesPayload {
   goalPoints: { GK: number; DEF: number; MID: number; FWD: number };
-  assistPoints: number;
+  assistPoints: { GK: number; DEF: number; MID: number; FWD: number };
   hatTrickBonus: number;
   hatTrickAssistBonus: number;
   chanceCreatedPoints: number;
   shotOnTargetPoints: number;
-  dribblePoints: number;
+  dribblePoints: { GK: number; DEF: number; MID: number; FWD: number };
   cleanSheetPoints: { GK: number; DEF: number; MID: number; FWD: number };
   /** Per position, so a keeper's save is worth more than an outfielder's. */
   savePoints: { GK: number; DEF: number; MID: number; FWD: number };
@@ -115,13 +128,21 @@ export interface ScoringRulesPayload {
   penaltySavedPoints: number;
   goalConcededPenalty: number;
   penaltyMissedPenalty: number;
-  yellowCardPenalty: number;
+  yellowCardPenalty: { GK: number; DEF: number; MID: number; FWD: number };
   redCardPenalty: number;
   ownGoalPenalty: number;
   ownGoalHatTrickPenalty: number;
-  motmBonus: number;
+  motmBonus: { GK: number; DEF: number; MID: number; FWD: number };
   captainMultiplier: number;
   viceCaptainMultiplier: number;
+  penaltyWonPoints: number;
+  penaltyConcededPenalty: number;
+  errorLeadingToGoalPenalty: number;
+  bigChanceMissedPenalty: number;
+  tacklePoints: { GK: number; DEF: number; MID: number; FWD: number };
+  interceptionPoints: { GK: number; DEF: number; MID: number; FWD: number };
+  blockPoints: number;
+  foulPenalty: number;
 }
 
 export interface ScoringRules {

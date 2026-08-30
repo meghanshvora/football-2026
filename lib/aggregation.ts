@@ -169,6 +169,93 @@ export async function getMatchdayPoints(options?: { date?: string; round?: strin
   };
 }
 
+export interface KeyFixture {
+  fixtureId: string;
+  round: string | null;
+  league: string;
+  match: string;
+  date: string;
+  /** Points this fixture produced, per fantasy team. */
+  contributions: Array<{ teamName: string; points: number; players: string[] }>;
+  totalPoints: number;
+}
+
+/**
+ * Fixtures ranked by how much they actually mattered to the league — the sum of
+ * points owned players took from them. Answers "which games should I have been
+ * watching" rather than just listing the schedule.
+ */
+export async function getKeyFixtures(round?: string): Promise<KeyFixture[]> {
+  const db = await getDb();
+  const { rules } = await getLatestScoringRules();
+
+  const fixtures = await db
+    .collection<Fixture>(COLLECTIONS.fixtures)
+    .find(round ? { round } : {})
+    .toArray();
+  const fixtureIds = fixtures.map((f) => f._id);
+  if (!fixtureIds.length) return [];
+
+  const ledger = await db
+    .collection<PointsLedgerEntry>(COLLECTIONS.pointsLedger)
+    .find({ fixtureId: { $in: fixtureIds } })
+    .toArray();
+
+  const squad = await db
+    .collection<SquadEntry>(COLLECTIONS.squadEntries)
+    .find({ isActive: true })
+    .toArray();
+  const squadByPlayer = new Map(squad.map((s) => [s.playerId.toString(), s]));
+  const players = await db.collection<Player>(COLLECTIONS.players).find({}).toArray();
+  const playerMap = new Map(players.map((p) => [p._id.toString(), p]));
+  const teams = await db.collection(COLLECTIONS.fantasyTeams).find({}).toArray();
+  const teamMap = new Map(teams.map((t) => [t._id.toString(), t.name as string]));
+  const clubs = await db.collection(COLLECTIONS.clubs).find({}).toArray();
+  const clubMap = new Map(clubs.map((c) => [c._id.toString(), c]));
+
+  const byFixture = new Map<string, Map<string, { points: number; players: string[] }>>();
+  for (const entry of ledger) {
+    const squadEntry = squadByPlayer.get(entry.playerId.toString());
+    if (!squadEntry) continue;
+    const teamName = teamMap.get(squadEntry.teamId.toString());
+    if (!teamName) continue;
+    const { finalPoints } = applyCaptainMultiplier(entry.rawPoints, squadEntry, rules);
+    const fk = entry.fixtureId.toString();
+    if (!byFixture.has(fk)) byFixture.set(fk, new Map());
+    const perTeam = byFixture.get(fk)!;
+    const current = perTeam.get(teamName) ?? { points: 0, players: [] };
+    current.points = round2(current.points + finalPoints);
+    const name = playerMap.get(entry.playerId.toString())?.name;
+    if (name) current.players.push(name);
+    perTeam.set(teamName, current);
+  }
+
+  const rows: KeyFixture[] = [];
+  for (const fixture of fixtures) {
+    const perTeam = byFixture.get(fixture._id.toString());
+    if (!perTeam) continue;
+    const home = clubMap.get(fixture.homeClubId.toString());
+    const away = clubMap.get(fixture.awayClubId.toString());
+    const contributions = Array.from(perTeam.entries())
+      .map(([teamName, v]) => ({ teamName, points: v.points, players: v.players }))
+      .sort((a, b) => b.points - a.points);
+    rows.push({
+      fixtureId: fixture._id.toString(),
+      round: fixture.round ?? null,
+      league: fixture.league,
+      match:
+        home && away
+          ? `${home.name} ${fixture.homeGoals ?? '-'}-${fixture.awayGoals ?? '-'} ${away.name}`
+          : '',
+      date: fixture.date?.toISOString?.() ?? '',
+      contributions,
+      totalPoints: round2(contributions.reduce((s, c) => s + c.points, 0)),
+    });
+  }
+
+  return rows.sort((a, b) => b.totalPoints - a.totalPoints);
+}
+
 /** Distinct rounds that have at least one ingested fixture, newest first. */
 export async function getAvailableRounds(): Promise<string[]> {
   const db = await getDb();
@@ -185,6 +272,8 @@ export interface PlayerScoreRow {
   name: string;
   position: string;
   league: string;
+  club: string | null;
+  mapped: boolean;
   teamId: string | null;
   teamName: string | null;
   isCaptain: boolean;
@@ -216,6 +305,9 @@ export async function getPlayerScores(options?: { round?: string }): Promise<Pla
   const players = await db.collection<Player>(COLLECTIONS.players).find({}).toArray();
   const playerMap = new Map(players.map((p) => [p._id.toString(), p]));
 
+  const clubs = await db.collection(COLLECTIONS.clubs).find({}).toArray();
+  const clubMap = new Map(clubs.map((c) => [c._id.toString(), c]));
+
   const squad = await db
     .collection<SquadEntry>(COLLECTIONS.squadEntries)
     .find({ isActive: true })
@@ -240,6 +332,14 @@ export async function getPlayerScores(options?: { round?: string }): Promise<Pla
     });
   }
 
+  // Every owned player is listed, including those yet to feature, so the page
+  // doubles as a roster check — a player who scores nothing still has to show
+  // the club he plays for.
+  for (const entry of squad) {
+    const key = entry.playerId.toString();
+    if (!acc.has(key)) acc.set(key, { raw: 0, final: 0, apps: 0 });
+  }
+
   const rows: PlayerScoreRow[] = [];
   for (const [playerId, totals] of Array.from(acc.entries())) {
     const player = playerMap.get(playerId);
@@ -255,6 +355,8 @@ export async function getPlayerScores(options?: { round?: string }): Promise<Pla
       name: player.name,
       position: player.position,
       league: player.league,
+      club: clubMap.get(player.clubId.toString())?.name ?? null,
+      mapped: Boolean(player.pitchId),
       teamId: team ? team._id.toString() : null,
       teamName: team ? (team.name as string) : null,
       isCaptain: squadEntry?.isCaptain ?? false,
@@ -372,6 +474,9 @@ export interface PlayerMatchRow {
   minutesPlayed: number;
   rating: number | null;
   isMotm: boolean;
+  /** Raw match stats, shown as a detail panel. Includes actions that carry no
+   *  points today so the numbers can be inspected before a rule is added. */
+  stats: Record<string, number>;
 }
 
 /** Everything one player has done this season, match by match. */
@@ -433,12 +538,52 @@ export async function getPlayerDetail(playerId: string) {
       minutesPlayed: stat?.minutesPlayed ?? 0,
       rating: stat?.rating ?? null,
       isMotm: stat?.isMotm ?? false,
+      stats: {
+        goals: stat?.goals ?? 0,
+        assists: stat?.assists ?? 0,
+        shotsOnTarget: stat?.shotsOnTarget ?? 0,
+        chancesCreated: stat?.keyPasses ?? 0,
+        dribbles: stat?.dribblesSuccess ?? 0,
+        tackles: stat?.tackles ?? 0,
+        interceptions: stat?.interceptions ?? 0,
+        blocks: stat?.blocks ?? 0,
+        clearances: stat?.clearances ?? 0,
+        recoveries: stat?.ballsRecovered ?? 0,
+        saves: stat?.saves ?? 0,
+        goalsConceded: stat?.goalsConceded ?? 0,
+        foulsCommitted: stat?.foulsCommitted ?? 0,
+        yellowCards: stat?.yellowCards ?? 0,
+        redCards: stat?.redCards ?? 0,
+        ownGoals: stat?.ownGoals ?? 0,
+        penaltiesWon: stat?.penaltiesWon ?? 0,
+        penaltiesConceded: stat?.penaltiesConceded ?? 0,
+        penaltiesSaved: stat?.penaltiesSaved ?? 0,
+        penaltiesMissed: stat?.penaltiesMissed ?? 0,
+        bigChancesMissed: stat?.bigChancesMissed ?? 0,
+        errorsLeadingToGoal: stat?.errorsLeadingToGoal ?? 0,
+      },
     });
   }
 
   matches.sort((a, b) => (a.round ?? '').localeCompare(b.round ?? '') || a.date.localeCompare(b.date));
 
   const multiplier = squadEntry ? applyCaptainMultiplier(1, squadEntry, rules).multiplier : 1;
+
+  // Season totals across every recorded action, for the stat strip.
+  const seasonStats: Record<string, number> = {};
+  for (const m of matches) {
+    for (const [k, v] of Object.entries(m.stats)) {
+      seasonStats[k] = round2((seasonStats[k] ?? 0) + v);
+    }
+  }
+  const ratings = matches.map((m) => m.rating).filter((r): r is number => r != null);
+  const averageRating = ratings.length
+    ? round2(ratings.reduce((a, b) => a + b, 0) / ratings.length)
+    : null;
+  const bestMatch = matches.reduce<PlayerMatchRow | null>(
+    (best, m) => (!best || m.finalPoints > best.finalPoints ? m : best),
+    null
+  );
 
   return {
     player: {
@@ -456,6 +601,13 @@ export async function getPlayerDetail(playerId: string) {
       appearances: matches.length,
       totalRaw: round2(matches.reduce((s, m) => s + m.rawPoints, 0)),
       totalPoints: round2(matches.reduce((s, m) => s + m.finalPoints, 0)),
+      minutesPlayed: matches.reduce((s, m) => s + m.minutesPlayed, 0),
+      averageRating,
+      motmCount: matches.filter((m) => m.isMotm).length,
+      bestMatch: bestMatch
+        ? { round: bestMatch.round, points: bestMatch.finalPoints, match: bestMatch.match }
+        : null,
+      seasonStats,
     },
     matches,
   };

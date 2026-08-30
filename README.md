@@ -65,7 +65,7 @@ points for minutes played.
 | Action | Points |
 |---|---|
 | Goal | GK +10 · DEF +6 · MID +5 · FWD +4 |
-| Assist | +3 |
+| Assist | GK +5 · DEF +4 · MID +3 · FWD +3 |
 | Hat-trick (goals) | +10 bonus |
 | Hat-trick (assists) | +15 bonus |
 | Chance created / shot on target / dribble | +1 each |
@@ -76,6 +76,12 @@ points for minutes played.
 | Goal conceded (GK/DEF) | −1 each |
 | Yellow / red card | −1 / −3 |
 | Own goal | −2 |
+| Penalty won / conceded | +2 / −2 |
+| Tackle / interception | +0.5 each |
+| Block | +1 |
+| Foul committed | −0.5 |
+| Big chance missed | −1 |
+| Error leading to goal | −3 |
 | Man of the Match | +5 |
 | Captain / vice-captain | 2x / 1.5x |
 
@@ -84,13 +90,23 @@ points for minutes played.
 **Man of the Match** is awarded automatically to the highest match rating in
 each fixture. Override it with a `motm` entry in `league-config.json`.
 
+### Changing a rule
+
+Edit the value in `DEFAULT_SCORING_RULES` (`lib/scoring.ts`), then:
+
+```bash
+npm run seed:rules   # inserts a new rules version
+npm run matchday     # recomputes every match under it
+```
+
+Rules are versioned, so a mid-season change is recorded rather than silently
+rewriting history. `/rules` always reflects the version actually in force.
+
 ### What the API cannot give us
 
-Pitch exposes no penalty-save and no penalty-miss data — there is no
-`saved_penalties` stat key, and the event feed only emits `goal`, `yellowcard`,
-`redcard` and `substitution`. **Penalty saved (+5) and penalty missed (−2) must
-be entered by hand** in `/admin/adjustments`. Own-goal hat-tricks (−30) are also
-flagged for manual confirmation rather than auto-applied.
+Own-goal hat-tricks (−30) are flagged for manual confirmation rather than
+auto-applied, since the penalty is severe. Everything else in the rules
+document — including penalties saved and missed — is read from match data.
 
 Pitch also returns `position_id: null` on every player row, so all position-
 dependent scoring uses the position on our own player record. That makes the

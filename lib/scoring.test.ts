@@ -18,6 +18,14 @@ const baseStat: PlayerMatchStat = {
   ballsRecovered: 0,
   penaltiesSaved: 0,
   penaltiesMissed: 0,
+  penaltiesWon: 0,
+  penaltiesConceded: 0,
+  errorsLeadingToGoal: 0,
+  bigChancesMissed: 0,
+  tackles: 0,
+  interceptions: 0,
+  blocks: 0,
+  foulsCommitted: 0,
   goalsConceded: 0,
   ownGoals: 0,
   yellowCards: 0,
@@ -51,6 +59,15 @@ describe('computeMatchPoints', () => {
     expect(result.rawPoints).toBe(24);
   });
 
+  it('scores assists by position', () => {
+    const one = (pos: 'GK' | 'DEF' | 'MID' | 'FWD') =>
+      computeMatchPoints({ ...baseStat, assists: 1 }, pos, DEFAULT_SCORING_RULES).breakdown.assists;
+    expect(one('GK')).toBe(5);
+    expect(one('DEF')).toBe(4);
+    expect(one('MID')).toBe(3);
+    expect(one('FWD')).toBe(3);
+  });
+
   it('applies floor division for every 3 saves', () => {
     const result = computeMatchPoints({ ...baseStat, saves: 7 }, 'GK', DEFAULT_SCORING_RULES);
     expect(result.breakdown.saves).toBe(14); // 7 saves x 2 for a keeper
@@ -67,18 +84,15 @@ describe('computeMatchPoints', () => {
     }
   });
 
-  it('scores recoveries for every outfield position but not keepers', () => {
-    for (const pos of ['DEF', 'MID', 'FWD'] as const) {
-      expect(
-        computeMatchPoints({ ...baseStat, ballsRecovered: 4 }, pos, DEFAULT_SCORING_RULES).breakdown
-          .ballsRecovered
-      ).toBe(4);
-    }
+  it('scores recoveries by position, rewarding higher up the pitch', () => {
+    const rec = (pos: 'GK' | 'DEF' | 'MID' | 'FWD') =>
+      computeMatchPoints({ ...baseStat, ballsRecovered: 4 }, pos, DEFAULT_SCORING_RULES).breakdown
+        .ballsRecovered;
+    expect(rec('DEF')).toBe(4);
+    expect(rec('MID')).toBe(6);
+    expect(rec('FWD')).toBe(8);
     // A keeper collecting the ball is not a defensive action.
-    expect(
-      computeMatchPoints({ ...baseStat, ballsRecovered: 4 }, 'GK', DEFAULT_SCORING_RULES).breakdown
-        .ballsRecovered
-    ).toBeUndefined();
+    expect(rec('GK')).toBeUndefined();
   });
 
   it('restricts the every-3-saves bonus to goalkeepers', () => {
@@ -86,10 +100,34 @@ describe('computeMatchPoints', () => {
     expect(def.breakdown.everyNSavesBonus).toBeUndefined();
   });
 
-  it('awards the MOTM bonus only when flagged', () => {
-    const withMotm = computeMatchPoints({ ...baseStat, isMotm: true }, 'FWD', DEFAULT_SCORING_RULES);
-    expect(withMotm.breakdown.motm).toBe(5);
+  it('awards the MOTM bonus only when flagged, scaled by position', () => {
+    const motm = (pos: 'GK' | 'DEF' | 'MID' | 'FWD') =>
+      computeMatchPoints({ ...baseStat, isMotm: true }, pos, DEFAULT_SCORING_RULES).breakdown.motm;
+    expect(motm('GK')).toBe(7);
+    expect(motm('DEF')).toBe(7);
+    expect(motm('MID')).toBe(6);
+    expect(motm('FWD')).toBe(5);
     expect(computeMatchPoints(baseStat, 'FWD', DEFAULT_SCORING_RULES).breakdown.motm).toBeUndefined();
+  });
+
+  it('scores dribbles by position, rewarding deeper players more', () => {
+    const d = (pos: 'GK' | 'DEF' | 'MID' | 'FWD') =>
+      computeMatchPoints({ ...baseStat, dribblesSuccess: 2 }, pos, DEFAULT_SCORING_RULES).breakdown
+        .dribbles;
+    expect(d('GK')).toBe(6);
+    expect(d('DEF')).toBe(4);
+    expect(d('MID')).toBe(3);
+    expect(d('FWD')).toBe(2);
+  });
+
+  it('penalises yellow cards more heavily further forward', () => {
+    const y = (pos: 'GK' | 'DEF' | 'MID' | 'FWD') =>
+      computeMatchPoints({ ...baseStat, yellowCards: 1 }, pos, DEFAULT_SCORING_RULES).breakdown
+        .yellowCards;
+    expect(y('GK')).toBe(-1);
+    expect(y('DEF')).toBe(-0.5);
+    expect(y('MID')).toBe(-1);
+    expect(y('FWD')).toBe(-2);
   });
 
   it('does not emit a zero clean-sheet entry for forwards', () => {
@@ -147,7 +185,62 @@ describe('manual adjustments (no API source)', () => {
     expect(confirmed.rawPoints).toBe(-36);
   });
 
-  it('scores penalties saved and missed once league-config supplies them', () => {
+  it('scores defensive and disciplinary actions', () => {
+    const result = computeMatchPoints(
+      {
+        ...baseStat,
+        tackles: 6,
+        interceptions: 4,
+        blocks: 3,
+        foulsCommitted: 2,
+        penaltiesWon: 1,
+        penaltiesConceded: 1,
+        errorsLeadingToGoal: 1,
+        bigChancesMissed: 1,
+      },
+      'DEF',
+      DEFAULT_SCORING_RULES
+    );
+    expect(result.breakdown.tackles).toBe(3); // 6 x 0.5 for a defender
+    expect(result.breakdown.interceptions).toBe(2); // 4 x 0.5 for a defender
+    expect(result.breakdown.blocks).toBe(3);
+    expect(result.breakdown.foulsCommitted).toBe(-1);
+    expect(result.breakdown.penaltiesWon).toBe(2);
+    expect(result.breakdown.penaltiesConceded).toBe(-2);
+    expect(result.breakdown.errorLeadingToGoal).toBe(-3);
+    expect(result.breakdown.bigChancesMissed).toBe(-1);
+    expect(result.rawPoints).toBe(3);
+  });
+
+  it('scores tackles by position', () => {
+    const one = (pos: 'GK' | 'DEF' | 'MID' | 'FWD') =>
+      computeMatchPoints({ ...baseStat, tackles: 4 }, pos, DEFAULT_SCORING_RULES).breakdown.tackles;
+    expect(one('GK')).toBe(2); // 4 x 0.5
+    expect(one('DEF')).toBe(2);
+    expect(one('MID')).toBe(4); // 4 x 1
+    expect(one('FWD')).toBe(4);
+  });
+
+  it('scores interceptions by position, rewarding higher up the pitch', () => {
+    const one = (pos: 'GK' | 'DEF' | 'MID' | 'FWD') =>
+      computeMatchPoints({ ...baseStat, interceptions: 2 }, pos, DEFAULT_SCORING_RULES).breakdown
+        .interceptions;
+    expect(one('GK')).toBe(1);
+    expect(one('DEF')).toBe(1);
+    expect(one('MID')).toBe(2);
+    expect(one('FWD')).toBe(3);
+  });
+
+  it('omits a zero-valued rule rather than showing +0', () => {
+    const rules = {
+      ...DEFAULT_SCORING_RULES,
+      tacklePoints: { GK: 0, DEF: 0, MID: 0, FWD: 0 },
+    };
+    const result = computeMatchPoints({ ...baseStat, tackles: 6 }, 'DEF', rules);
+    expect(result.breakdown.tackles).toBeUndefined();
+  });
+
+  it('scores penalties saved and missed from match data', () => {
     const saved = computeMatchPoints({ ...baseStat, penaltiesSaved: 1 }, 'GK', DEFAULT_SCORING_RULES);
     expect(saved.breakdown.penaltySaved).toBe(5);
     const missed = computeMatchPoints({ ...baseStat, penaltiesMissed: 1 }, 'FWD', DEFAULT_SCORING_RULES);
@@ -225,6 +318,15 @@ describe('real Pitch API payloads', () => {
     expect(result.breakdown.goals).toBe(10);
     expect(result.breakdown.yellowCards).toBe(-1);
     expect(result.rawPoints).toBe(9);
+  });
+
+  it('scores Andrew Robertson dribbles at the defender rate', () => {
+    const result = computeMatchPoints(
+      { ...baseStat, dribblesSuccess: 1 },
+      'DEF',
+      DEFAULT_SCORING_RULES
+    );
+    expect(result.breakdown.dribbles).toBe(2);
   });
 
   it('scores Donnarumma (GK, m_4HsQJz): own goal plus 4 conceded', () => {

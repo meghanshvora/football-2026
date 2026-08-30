@@ -19,6 +19,8 @@ export async function GET(request: NextRequest) {
   const audits = await auditSquads();
   const players = await db.collection<Player>(COLLECTIONS.players).find({}).toArray();
   const playerMap = new Map(players.map((p) => [p._id.toString(), p]));
+  const clubs = await db.collection(COLLECTIONS.clubs).find({}).toArray();
+  const clubMap = new Map(clubs.map((c) => [c._id.toString(), c]));
 
   const teams = await Promise.all(
     audits.map(async (audit) => {
@@ -36,6 +38,9 @@ export async function GET(request: NextRequest) {
               playerId: e.playerId.toString(),
               name: player?.name ?? 'Unknown',
               position: player?.position ?? '?',
+              club: player ? clubMap.get(player.clubId.toString())?.name ?? null : null,
+              league: player?.league ?? null,
+              mapped: Boolean(player?.pitchId),
               isCaptain: e.isCaptain,
               isViceCaptain: e.isViceCaptain,
             };

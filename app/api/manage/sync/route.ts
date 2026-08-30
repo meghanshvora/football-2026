@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { runSeasonSync } from '@/lib/sync';
 import { applyLeagueConfig } from '@/lib/league-config';
 import { recalculateAllPoints } from '@/lib/recalculate';
-import { syncPlayerClubs } from '@/lib/audit';
+import { markBackfilled, playersNeedingBackfill, syncPlayerClubs } from '@/lib/audit';
 import { ensureCompetitionsConfigured } from '@/lib/competitions';
 import { searchIndexedPlayers } from '@/lib/player-index';
 import { getDb } from '@/lib/db';
@@ -46,10 +46,18 @@ export async function POST(request: NextRequest) {
         newlyMapped.push(player.name);
       }
     }
-    if (newlyMapped.length) {
-      log.push(`Newly linked: ${newlyMapped.join(', ')}`);
-      const backfill = await runSeasonSync({ force: true });
-      log.push(`Back-filled ${backfill.statsWritten} stat lines`);
+    if (newlyMapped.length) log.push(`Newly linked: ${newlyMapped.join(', ')}`);
+
+    const pending = await playersNeedingBackfill();
+    if (pending.length) {
+      log.push(`Back-filling ${pending.length}: ${pending.map((p) => p.name).join(', ')}`);
+      try {
+        const backfill = await runSeasonSync({ force: true });
+        log.push(`Back-filled ${backfill.statsWritten} stat lines`);
+        await markBackfilled();
+      } catch (err) {
+        log.push(`Back-fill failed, press sync again to retry: ${String(err)}`);
+      }
     }
 
     const clubs = await syncPlayerClubs();
