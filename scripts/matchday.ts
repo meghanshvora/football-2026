@@ -36,8 +36,13 @@ async function main() {
   const { recalculateAllPoints } = await import('../lib/recalculate');
   const { auditSquads, syncPlayerClubs } = await import('../lib/audit');
   const { LEAGUE_FULL_NAME } = await import('../lib/branding');
+  const { ensureCompetitionsConfigured } = await import('../lib/competitions');
 
   console.log(`${LEAGUE_FULL_NAME}\n`);
+  const comps = await ensureCompetitionsConfigured();
+  console.log(
+    `Competitions: ${comps.filter((c) => c.enabled).map((c) => c.name).join(', ')}\n`
+  );
   console.log('=== SYNC ===');
   const sync = await runSeasonSync({ round, force, dryRun, onProgress: (m) => console.log(m) });
   console.log(

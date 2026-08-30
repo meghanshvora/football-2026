@@ -1,13 +1,25 @@
 import { ObjectId } from 'mongodb';
 
+/** The two domestic leagues that define squad eligibility. */
 export type LeagueName = 'La Liga' | 'Premier League';
+
+/** Any competition we pull results from — the two leagues plus cups/Europe. */
+export type CompetitionName = string;
+
+export interface Competition {
+  pitchId: string;
+  name: string;
+  enabled: boolean;
+  /** True for the two leagues that decide squad eligibility and player clubs. */
+  domestic: boolean;
+}
 export type PlayerPosition = 'GK' | 'DEF' | 'MID' | 'FWD';
 
 export interface Club {
   _id: ObjectId;
   pitchId: string;
   name: string;
-  league: LeagueName;
+  league: CompetitionName;
 }
 
 export interface Player {
@@ -22,7 +34,7 @@ export interface Player {
 export interface Fixture {
   _id: ObjectId;
   pitchId: string;
-  league: LeagueName;
+  league: CompetitionName;
   date: Date;
   homeClubId: ObjectId;
   awayClubId: ObjectId;
@@ -132,6 +144,9 @@ export interface AppConfig {
   season: string;
   laLigaLeagueId: string;
   premierLeagueId: string;
+  /** Everything the matchday sync pulls from. Cups and European competitions
+   *  can be added here; they score under exactly the same rules. */
+  competitions?: Competition[];
   /** Once true, captain and vice-captain are frozen for the season, per the
    *  league rules. Only an injury ruling-out justifies unlocking. */
   captainsLocked?: boolean;

@@ -9,7 +9,6 @@ import {
   fetchMatchesByDate,
   extractRating,
   getAppConfig,
-  leagueNameFromId,
   mapFixtureStatus,
   mapPitchStatsToPlayerMatchStat,
   type PitchMatch,
@@ -17,7 +16,17 @@ import {
 import { computeMatchPoints } from '@/lib/scoring';
 import { getLatestScoringRules } from '@/lib/aggregation';
 import { recordPlayersSeen } from '@/lib/player-index';
-import type { Club, Fixture, LeagueName, Player, PlayerMatchStat, SyncLog } from '@/lib/types';
+import { getCompetitions } from '@/lib/competitions';
+import type {
+  Club,
+  Competition,
+  CompetitionName,
+  Fixture,
+  LeagueName,
+  Player,
+  PlayerMatchStat,
+  SyncLog,
+} from '@/lib/types';
 
 export interface FixtureResult {
   statsWritten: number;
@@ -39,6 +48,30 @@ async function getClubMap() {
   return new Map(clubs.map((c) => [c.pitchId, c]));
 }
 
+/**
+ * European ties involve clubs outside the two leagues we seeded. Rather than
+ * dropping those fixtures — which would silently lose points for our players —
+ * unknown clubs are created on first sight, tagged with the competition they
+ * appeared in so they never count toward the domestic squad rules.
+ */
+async function ensureClub(
+  clubMap: Map<string, Club>,
+  team: { id: string; name: string },
+  competition: CompetitionName
+): Promise<Club> {
+  const existing = clubMap.get(team.id);
+  if (existing) return existing;
+
+  const db = await getDb();
+  const doc = { pitchId: team.id, name: team.name, league: competition };
+  await db
+    .collection<Club>(COLLECTIONS.clubs)
+    .updateOne({ pitchId: team.id }, { $setOnInsert: doc }, { upsert: true });
+  const created = (await db.collection<Club>(COLLECTIONS.clubs).findOne({ pitchId: team.id }))!;
+  clubMap.set(team.id, created);
+  return created;
+}
+
 async function getPlayersByPitchId() {
   const db = await getDb();
   const players = await db
@@ -58,19 +91,16 @@ async function getPlayersByPitchId() {
  */
 async function processFixture(
   apiMatch: PitchMatch,
-  league: LeagueName,
+  competition: Competition,
   clubMap: Map<string, Club>,
   playerByPitchId: Map<string, Player>,
   round: string | null
 ): Promise<FixtureResult> {
   const db = await getDb();
+  const league = competition.name;
 
-  const homeClub = clubMap.get(apiMatch.home_team.id);
-  const awayClub = clubMap.get(apiMatch.away_team.id);
-  if (!homeClub || !awayClub) {
-    const missing = !homeClub ? apiMatch.home_team.name : apiMatch.away_team.name;
-    return { ...EMPTY, errors: [`Match ${apiMatch.id}: no club mapping for "${missing}"`] };
-  }
+  const homeClub = await ensureClub(clubMap, apiMatch.home_team, league);
+  const awayClub = await ensureClub(clubMap, apiMatch.away_team, league);
 
   const status = mapFixtureStatus(apiMatch.status);
   const fixtureDoc = {
@@ -103,8 +133,12 @@ async function processFixture(
     fetchMatchEvents(apiMatch.id),
   ]);
 
-  // Every player seen becomes searchable, whether or not anyone owns them.
-  await recordPlayersSeen(playerStats, league);
+  // The searchable index is built only from the two domestic leagues: it is
+  // what decides a player's league and club for squad-eligibility, and a
+  // European appearance says nothing about either.
+  if (competition.domestic) {
+    await recordPlayersSeen(playerStats, league as LeagueName);
+  }
 
   // MOTM: highest match rating across both squads. A `motm` entry in
   // league-config.json overrides this afterwards, during applyLeagueConfig.
@@ -231,7 +265,7 @@ async function closeSyncLog(logId: ObjectId, totals: Omit<SyncLog, '_id' | 'date
 }
 
 async function runBatched(
-  matches: Array<{ match: PitchMatch; league: LeagueName; round: string | null }>,
+  matches: Array<{ match: PitchMatch; competition: Competition; round: string | null }>,
   clubMap: Map<string, Club>,
   playerByPitchId: Map<string, Player>,
   onProgress?: (msg: string) => void
@@ -244,9 +278,9 @@ async function runBatched(
   for (let i = 0; i < matches.length; i += 5) {
     const batch = matches.slice(i, i + 5);
     const results = await Promise.all(
-      batch.map(async ({ match, league, round }) => {
+      batch.map(async ({ match, competition, round }) => {
         try {
-          const result = await processFixture(match, league, clubMap, playerByPitchId, round);
+          const result = await processFixture(match, competition, clubMap, playerByPitchId, round);
           onProgress?.(
             `  ${match.home_team.name} ${match.score_home ?? '-'}-${match.score_away ?? '-'} ${match.away_team.name}` +
               ` (${result.statsWritten} owned players)`
@@ -286,10 +320,7 @@ export async function runSeasonSync(options?: {
   }
 
   const db = await getDb();
-  const leagues: Array<{ id: string; name: LeagueName }> = [
-    { id: config.premierLeagueId, name: 'Premier League' },
-    { id: config.laLigaLeagueId, name: 'La Liga' },
-  ];
+  const competitions = await getCompetitions();
 
   const processed = new Set(
     (
@@ -300,13 +331,28 @@ export async function runSeasonSync(options?: {
     ).map((f) => f.pitchId)
   );
 
-  const candidates: Array<{ match: PitchMatch; league: LeagueName; round: string | null }> = [];
-  for (const league of leagues) {
-    const all = await fetchLeagueMatches(league.id, config.season);
+  const candidates: Array<{ match: PitchMatch; competition: Competition; round: string | null }> = [];
+
+  for (const competition of competitions) {
+    let all: PitchMatch[];
+    try {
+      all = await fetchLeagueMatches(competition.pitchId, config.season);
+    } catch (err) {
+      onProgress?.(`${competition.name}: unavailable (${String(err)})`);
+      continue;
+    }
+
     const finished = all.filter((m) => m.status === 'finished');
     const pending = options?.force ? finished : finished.filter((m) => !processed.has(m.id));
+
+    if (all.length === 0) {
+      // Pitch lists the competition but has published no fixtures for this
+      // season yet — normal for European competitions early on.
+      onProgress?.(`${competition.name}: no fixtures published for ${config.season} yet`);
+      continue;
+    }
     onProgress?.(
-      `${league.name}: ${all.length} matches, ${finished.length} finished, ${pending.length} to ingest`
+      `${competition.name}: ${all.length} matches, ${finished.length} finished, ${pending.length} to ingest`
     );
 
     for (const match of pending) {
@@ -318,7 +364,7 @@ export async function runSeasonSync(options?: {
         // Round is presentational; a failure here must not block scoring.
       }
       if (options?.round && round !== options.round) continue;
-      candidates.push({ match, league: league.name, round });
+      candidates.push({ match, competition, round });
     }
   }
 
@@ -366,24 +412,25 @@ export async function runSync(options?: { date?: string; pitchMatchId?: string }
   try {
     const [clubMap, playerByPitchId] = await Promise.all([getClubMap(), getPlayersByPitchId()]);
 
-    let matches = (await fetchMatchesByDate(date)).filter(
-      (f) => f.league?.id === config.laLigaLeagueId || f.league?.id === config.premierLeagueId
-    );
+    const enabledIds = new Set((await getCompetitions()).map((c) => c.pitchId));
+    let matches = (await fetchMatchesByDate(date)).filter((f) => f.league?.id && enabledIds.has(f.league.id));
     if (options?.pitchMatchId) {
       matches = matches.filter((f) => f.id === options.pitchMatchId);
     }
 
-    const candidates: Array<{ match: PitchMatch; league: LeagueName; round: string | null }> = [];
+    const competitions = await getCompetitions();
+    const byPitchId = new Map(competitions.map((c) => [c.pitchId, c]));
+    const candidates: Array<{ match: PitchMatch; competition: Competition; round: string | null }> = [];
     for (const match of matches) {
-      const league = match.league?.id ? leagueNameFromId(config, match.league.id) : null;
-      if (!league) continue;
+      const competition = match.league?.id ? byPitchId.get(match.league.id) : undefined;
+      if (!competition) continue;
       let round: string | null = null;
       try {
         round = (await fetchMatch(match.id)).round_name ?? null;
       } catch {
         // Non-fatal, see runSeasonSync.
       }
-      candidates.push({ match, league, round });
+      candidates.push({ match, competition, round });
     }
 
     const totals = await runBatched(candidates, clubMap, playerByPitchId);

@@ -92,7 +92,7 @@ export const TEAM_2_PIPALIA_DEEV: AuctionTeamSpec = {
     ll('Xavi Espart', 'Xavi Espart', 'DEF'),
     pl('Jurriën Timber', 'Jurrien Timber', 'DEF', 'Arsenal'),
     pl('Pedro Porro', 'Pedro Porro', 'DEF', 'Tottenham'),
-    pl('Nathan Saliba', 'Nathan Saliba', 'MID'),
+    pl('William Saliba', 'William Saliba', 'DEF', 'Arsenal'),
     ll('Eric García', 'Eric Garcia', 'DEF', 'Barcelona'),
     ll('Thibaut Courtois', 'Thibaut Courtois', 'GK', 'Real Madrid'),
     ll('Álvaro Valles', 'Alvaro Valles', 'GK', 'Real Betis'),
@@ -105,7 +105,7 @@ export const TEAM_3_JAI: AuctionTeamSpec = {
   players: [
     pl('Alejandro Garnacho', 'Alejandro Garnacho', 'MID', 'Manchester United'),
     pl('Nicolas Pépé', 'Nicolas Pepe', 'FWD'),
-    ll('Gerard Moreno', 'Gerard Moreno', 'FWD', 'Villarreal'),
+    ll('Pablo Fornals', 'Pablo Fornals', 'MID', 'Real Betis'),
     ll('Georges Mikautadze', 'Georges Mikautadze', 'FWD', 'Villarreal'),
     ll('Lamine Yamal', 'Lamine Yamal', 'FWD', 'Barcelona'),
     ll('Jorge de Frutos', 'Jorge de Frutos', 'FWD', 'Rayo Vallecano'),
@@ -221,6 +221,6 @@ export const POSITION_CORRECTIONS: Record<string, PlayerPosition> = {
   'Alberto Moleiro': 'MID',
   'Christos Tzolis': 'MID',
   'Morgan Gibbs-White': 'FWD',
-  'Nathan Saliba': 'MID',
+  'William Saliba': 'DEF',
   'Matheus Nunes': 'DEF',
 };

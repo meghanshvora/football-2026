@@ -63,13 +63,19 @@ export async function syncPlayerClubs(): Promise<{ updated: number; details: str
     const seen = indexById.get(player.pitchId);
     if (!seen) continue;
     const actual = clubByPitch.get(seen.teamPitchId);
-    if (!actual) continue;
+    // Only the two domestic leagues define a player's league for squad-rule
+    // purposes, and the index is only fed from those, so this stays safe when
+    // European fixtures are enabled.
+    if (!actual || (actual.league !== 'La Liga' && actual.league !== 'Premier League')) continue;
     const stored = clubById.get(player.clubId.toString());
     if (stored?.pitchId === actual.pitchId) continue;
 
     await db
       .collection<Player>(COLLECTIONS.players)
-      .updateOne({ _id: player._id }, { $set: { clubId: actual._id, league: actual.league } });
+      .updateOne(
+        { _id: player._id },
+        { $set: { clubId: actual._id, league: actual.league as 'La Liga' | 'Premier League' } }
+      );
     details.push(
       `${player.name}: ${stored?.name ?? 'unknown'} -> ${actual.name}` +
         (stored && stored.league !== actual.league ? ` (${stored.league} -> ${actual.league})` : '')

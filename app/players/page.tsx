@@ -40,7 +40,6 @@ export default function PlayersPage() {
   const [round, setRound] = useState('');
   const [position, setPosition] = useState('ALL');
   const [search, setSearch] = useState('');
-  const [ownedOnly, setOwnedOnly] = useState(true);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -61,10 +60,9 @@ export default function PlayersPage() {
       players.filter(
         (p) =>
           (position === 'ALL' || p.position === position) &&
-          (!ownedOnly || p.teamName) &&
           (!search || p.name.toLowerCase().includes(search.toLowerCase()))
       ),
-    [players, position, search, ownedOnly]
+    [players, position, search]
   );
 
   return (
@@ -107,16 +105,6 @@ export default function PlayersPage() {
             </ToggleButton>
           ))}
         </ToggleButtonGroup>
-
-        <ToggleButton
-          size="small"
-          value="owned"
-          selected={ownedOnly}
-          onChange={() => setOwnedOnly((v) => !v)}
-          sx={{ px: 1.5 }}
-        >
-          Owned only
-        </ToggleButton>
 
         <TextField
           size="small"
@@ -165,7 +153,7 @@ export default function PlayersPage() {
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2" color="text.secondary">
-                      {p.teamName ?? 'unowned'}
+                      {p.teamName}
                     </Typography>
                   </TableCell>
                   <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>

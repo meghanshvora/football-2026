@@ -46,6 +46,17 @@ npm run matchday                   # ingest and score
 npm run dev
 ```
 
+## Competitions
+
+The sync is competition-driven. Premier League and La Liga score today;
+Champions, Europa and Conference League are enabled and will start scoring the
+moment Pitch publishes 2026/2027 fixtures for them (it currently has none).
+Pitch carries no domestic cups, so FA Cup / Carabao / Copa del Rey cannot be
+scored from this provider.
+
+European appearances earn points but never change a player's league or club for
+squad-eligibility — those come only from the two domestic leagues.
+
 ## Scoring
 
 Implemented from the league rules document. Points are per match action; no

@@ -3,6 +3,7 @@ import { runSeasonSync } from '@/lib/sync';
 import { applyLeagueConfig } from '@/lib/league-config';
 import { recalculateAllPoints } from '@/lib/recalculate';
 import { syncPlayerClubs } from '@/lib/audit';
+import { ensureCompetitionsConfigured } from '@/lib/competitions';
 import { searchIndexedPlayers } from '@/lib/player-index';
 import { getDb } from '@/lib/db';
 import { COLLECTIONS } from '@/lib/collections';
@@ -27,6 +28,9 @@ export async function POST(request: NextRequest) {
   const log: string[] = [];
 
   try {
+    const comps = await ensureCompetitionsConfigured();
+    log.push(`Competitions: ${comps.filter((c) => c.enabled).map((c) => c.name).join(', ')}`);
+
     const sync = await runSeasonSync({ round, force, onProgress: (m) => log.push(m) });
 
     // Players who have just made their first appearance become linkable now.
