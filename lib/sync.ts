@@ -6,7 +6,6 @@ import {
   fetchMatch,
   fetchMatchEvents,
   fetchMatchPlayerStats,
-  fetchMatchesByDate,
   extractRating,
   getAppConfig,
   mapFixtureStatus,
@@ -240,13 +239,13 @@ async function processFixture(
   return { statsWritten, pointsComputed, errors };
 }
 
-async function openSyncLog(date: string, mode: 'date' | 'season') {
+async function openSyncLog(date: string) {
   const db = await getDb();
   const logId = new ObjectId();
   await db.collection(COLLECTIONS.syncLogs).insertOne({
     _id: logId,
     date,
-    mode,
+    mode: 'season',
     startedAt: new Date(),
     fixturesProcessed: 0,
     statsWritten: 0,
@@ -381,62 +380,13 @@ export async function runSeasonSync(options?: {
     };
   }
 
-  const logId = await openSyncLog(config.season, 'season');
+  const logId = await openSyncLog(config.season);
   try {
     const [clubMap, playerByPitchId] = await Promise.all([getClubMap(), getPlayersByPitchId()]);
     const totals = await runBatched(candidates, clubMap, playerByPitchId, onProgress);
     const success = totals.errors.length === 0;
     await closeSyncLog(logId, { ...totals, success });
     return { date: config.season, dryRun: false, ...totals, success };
-  } catch (err) {
-    await closeSyncLog(logId, {
-      fixturesProcessed: 0,
-      statsWritten: 0,
-      pointsComputed: 0,
-      errors: [String(err)],
-      success: false,
-    });
-    throw err;
-  }
-}
-
-/** Single-day sync, kept for spot-fixing one matchday without rescanning the season. */
-export async function runSync(options?: { date?: string; pitchMatchId?: string }) {
-  const date = options?.date ?? defaultDate();
-  const config = await getAppConfig();
-  if (!config.laLigaLeagueId || !config.premierLeagueId) {
-    throw new Error('League IDs not configured. Run `npm run seed:leagues` first.');
-  }
-
-  const logId = await openSyncLog(date, 'date');
-  try {
-    const [clubMap, playerByPitchId] = await Promise.all([getClubMap(), getPlayersByPitchId()]);
-
-    const enabledIds = new Set((await getCompetitions()).map((c) => c.pitchId));
-    let matches = (await fetchMatchesByDate(date)).filter((f) => f.league?.id && enabledIds.has(f.league.id));
-    if (options?.pitchMatchId) {
-      matches = matches.filter((f) => f.id === options.pitchMatchId);
-    }
-
-    const competitions = await getCompetitions();
-    const byPitchId = new Map(competitions.map((c) => [c.pitchId, c]));
-    const candidates: Array<{ match: PitchMatch; competition: Competition; round: string | null }> = [];
-    for (const match of matches) {
-      const competition = match.league?.id ? byPitchId.get(match.league.id) : undefined;
-      if (!competition) continue;
-      let round: string | null = null;
-      try {
-        round = (await fetchMatch(match.id)).round_name ?? null;
-      } catch {
-        // Non-fatal, see runSeasonSync.
-      }
-      candidates.push({ match, competition, round });
-    }
-
-    const totals = await runBatched(candidates, clubMap, playerByPitchId);
-    const success = totals.errors.length === 0;
-    await closeSyncLog(logId, { ...totals, success });
-    return { date, ...totals, success };
   } catch (err) {
     await closeSyncLog(logId, {
       fixturesProcessed: 0,

@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 
-export const MANAGE_TOKEN_HEADER = 'x-league-token';
+const MANAGE_TOKEN_HEADER = 'x-league-token';
 
 /**
  * Single shared token, sent as a header by the Manage page. This is a private

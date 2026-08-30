@@ -36,7 +36,3 @@ export async function getDb(): Promise<Db> {
   const client = await getClientPromise();
   return client.db(getDbName());
 }
-
-export async function getClient(): Promise<MongoClient> {
-  return getClientPromise();
-}

@@ -156,6 +156,10 @@ team names are reported as warnings rather than failing the run.
 | `npm run fix:positions` | Reconcile positions with the auction sheet (`-- --apply`) |
 | `npm run seed:leagues` / `seed:clubs` / `seed:rules` / `seed:teams` | Initial setup |
 
+`seed:rules` is versioned — it inserts a new scoring-rules version whenever the
+values in `lib/scoring.ts` differ from what is stored, so a mid-season change is
+auditable rather than a silent rewrite.
+
 ## Notes
 
 - No cron, no admin, no login. `npm run matchday` is the whole workflow.

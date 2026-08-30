@@ -169,7 +169,7 @@ export interface PitchPlayerIndexEntry {
 export interface SyncLog {
   _id: ObjectId;
   date: string;
-  mode?: 'date' | 'season';
+  mode?: 'season';
   startedAt: Date;
   finishedAt?: Date;
   fixturesProcessed: number;

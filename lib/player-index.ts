@@ -154,12 +154,3 @@ export async function rebuildPlayerIndex(
   onProgress?.(`index now holds ${total} players`);
   return { matchesScanned, playersIndexed };
 }
-
-export async function getUnmappedPlayers() {
-  const db = await getDb();
-  return db
-    .collection(COLLECTIONS.players)
-    .find({ pitchId: null })
-    .sort({ name: 1 })
-    .toArray();
-}

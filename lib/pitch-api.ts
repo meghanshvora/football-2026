@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { getDb } from '@/lib/db';
 import { COLLECTIONS } from '@/lib/collections';
-import type { AppConfig, LeagueName, PlayerPosition } from '@/lib/types';
+import type { AppConfig, PlayerPosition } from '@/lib/types';
 
 const DEFAULT_SEASON = process.env.PITCH_API_SEASON ?? '2026/2027';
 
@@ -90,15 +90,6 @@ const EventSchema = z.object({
 
 export type PitchEvent = z.infer<typeof EventSchema>;
 
-const PlayerSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  short_name: z.string().optional(),
-  shirt_number: z.string().optional(),
-  position_id: z.number().nullable().optional(),
-  country_code: z.string().optional(),
-});
-
 function getBaseUrl(): string {
   return process.env.PITCH_API_BASE_URL ?? 'https://api.pitchapi.dev';
 }
@@ -167,11 +158,6 @@ export async function resolveLeagueIdByName(name: string): Promise<string> {
 export type PitchMatch = z.infer<typeof MatchSchema>;
 export type PitchMatchPlayer = z.infer<typeof MatchPlayerSchema>;
 
-export async function fetchMatchesByDate(date: string): Promise<PitchMatch[]> {
-  const data = await pitchFetch(`/v1/date/${date}`, z.object({ date: z.string(), matches: z.array(MatchSchema) }));
-  return data.matches;
-}
-
 export async function fetchMatch(matchId: string): Promise<PitchMatch> {
   return pitchFetch(`/v1/matches/${matchId}`, MatchSchema);
 }
@@ -214,10 +200,6 @@ export async function fetchLeagueTeams(leagueId: string, season: string) {
   return Array.from(teams.values());
 }
 
-export async function lookupPlayer(pitchId: string) {
-  return pitchFetch(`/v1/players/${pitchId}`, PlayerSchema);
-}
-
 export function normalizePlayerName(name: string): string {
   return name
     .normalize('NFD')
@@ -239,44 +221,10 @@ export interface PitchPlayerHit {
   teamId: string;
 }
 
-/**
- * Rebuilds the whole-season player index by walking every finished match's
- * player list. This is expensive (one request per match) — prefer the persisted
- * `pitch_player_index` collection that the season sync fills in for free, and
- * fall back to this only for an explicit cold rebuild.
- */
-export async function buildLeaguePlayerIndex(leagueId: string, season: string) {
-  const matches = await fetchLeagueMatches(leagueId, season);
-  const finished = matches.filter((m) => m.status === 'finished');
-  const byExact = new Map<string, PitchPlayerHit>();
-  const byNormalized = new Map<string, PitchPlayerHit>();
-
-  for (const match of finished) {
-    try {
-      const players = await fetchMatchPlayerStats(match.id);
-      for (const row of players) {
-        const entry = { id: row.player.id, name: row.player.name, teamId: row.team_id };
-        byExact.set(row.player.name, entry);
-        byNormalized.set(normalizePlayerName(row.player.name), entry);
-      }
-    } catch {
-      // Matches without a player feed (postponed, or not yet populated) are skipped.
-    }
-  }
-
-  return { byExact, byNormalized, matchCount: finished.length };
-}
-
 export function mapFixtureStatus(status: string): 'scheduled' | 'finished' | 'postponed' {
   if (status === 'finished') return 'finished';
   if (['postponed', 'cancelled', 'abandoned'].includes(status)) return 'postponed';
   return 'scheduled';
-}
-
-export function leagueNameFromId(config: AppConfig, leagueId: string): LeagueName | null {
-  if (leagueId === config.laLigaLeagueId) return 'La Liga';
-  if (leagueId === config.premierLeagueId) return 'Premier League';
-  return null;
 }
 
 type StatGroups = PitchMatchPlayer['stats'];

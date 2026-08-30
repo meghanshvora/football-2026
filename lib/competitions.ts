@@ -13,7 +13,7 @@ import type { Competition } from '@/lib/types';
  * domestic cups at all (no FA Cup, Carabao or Copa del Rey), so those cannot be
  * scored from this provider at any point.
  */
-export const KNOWN_EUROPEAN_COMPETITIONS: Array<Omit<Competition, 'enabled'>> = [
+const KNOWN_EUROPEAN_COMPETITIONS: Array<Omit<Competition, 'enabled'>> = [
   { pitchId: 'l_0bfbkO', name: 'Champions League', domestic: false },
   { pitchId: 'l_38d9HA', name: 'Europa League', domestic: false },
   { pitchId: 'l_2WZ2tt', name: 'Conference League', domestic: false },

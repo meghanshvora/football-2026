@@ -100,7 +100,7 @@ export function Points({ value, bold = false }: { value: number; bold?: boolean 
   );
 }
 
-export const BREAKDOWN_LABELS: Record<string, string> = {
+const BREAKDOWN_LABELS: Record<string, string> = {
   goals: 'Goals',
   assists: 'Assists',
   hatTrickBonus: 'Hat-trick',
