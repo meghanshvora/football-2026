@@ -3,24 +3,24 @@
   "_captains": "Captain scores 2x, vice-captain 1.5x, for the whole season. Per the league rules these cannot change unless the player is ruled out for the season.",
   "captains": {
     "Meghansh/Arin": {
-      "captain": "",
-      "viceCaptain": ""
+      "captain": "Jude Bellingham",
+      "viceCaptain": "Bukayo Saka"
     },
     "Pipalia/Deev": {
-      "captain": "",
-      "viceCaptain": ""
+      "captain": "Kylian Mbappé",
+      "viceCaptain": "Phil Foden"
     },
     "Jai/Vyom": {
-      "captain": "",
-      "viceCaptain": ""
+      "captain": "Lamine Yamal",
+      "viceCaptain": "Arda Güler"
     },
     "Smit/Varun": {
-      "captain": "",
-      "viceCaptain": ""
+      "captain": "Erling Haaland",
+      "viceCaptain": "Bruno Fernandes"
     },
     "Mehta/Lodha": {
-      "captain": "",
-      "viceCaptain": ""
+      "captain": "Raphinha",
+      "viceCaptain": "Fermín López"
     }
   },
   "_adjustments": "Things Pitch API cannot tell us. Each entry needs `player`, `round`, and `type`. Types: penalty_saved (+5 each), penalty_missed (-2 each), motm (force Man of the Match for that player's match), own_goal_hattrick (-30), bonus (any number of points via `points`).",

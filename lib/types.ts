@@ -117,40 +117,40 @@ export interface SquadEntry {
 export interface ScoringRulesPayload {
   goalPoints: { GK: number; DEF: number; MID: number; FWD: number };
   assistPoints: { GK: number; DEF: number; MID: number; FWD: number };
-  hatTrickBonus: number;
-  hatTrickAssistBonus: number;
-  chanceCreatedPoints: number;
-  shotOnTargetPoints: number;
+  hatTrickBonus: { GK: number; DEF: number; MID: number; FWD: number };
+  hatTrickAssistBonus: { GK: number; DEF: number; MID: number; FWD: number };
+  chanceCreatedPoints: { GK: number; DEF: number; MID: number; FWD: number };
+  shotOnTargetPoints: { GK: number; DEF: number; MID: number; FWD: number };
   dribblePoints: { GK: number; DEF: number; MID: number; FWD: number };
   cleanSheetPoints: { GK: number; DEF: number; MID: number; FWD: number };
   /** Per position, so a keeper's save is worth more than an outfielder's. */
   savePoints: { GK: number; DEF: number; MID: number; FWD: number };
   everyNSavesBonus: { n: number; points: number };
-  clearancePoints: number;
+  clearancePoints: { GK: number; DEF: number; MID: number; FWD: number };
   /** Per position: a keeper collecting the ball is not a defensive action. */
   ballRecoveredPoints: { GK: number; DEF: number; MID: number; FWD: number };
   penaltySavedPoints: number;
   goalConcededPenalty: number;
-  penaltyMissedPenalty: number;
+  penaltyMissedPenalty: { GK: number; DEF: number; MID: number; FWD: number };
   yellowCardPenalty: { GK: number; DEF: number; MID: number; FWD: number };
-  redCardPenalty: number;
-  ownGoalPenalty: number;
+  redCardPenalty: { GK: number; DEF: number; MID: number; FWD: number };
+  ownGoalPenalty: { GK: number; DEF: number; MID: number; FWD: number };
   ownGoalHatTrickPenalty: number;
   motmBonus: { GK: number; DEF: number; MID: number; FWD: number };
   captainMultiplier: number;
   viceCaptainMultiplier: number;
-  penaltyWonPoints: number;
-  penaltyConcededPenalty: number;
-  errorLeadingToGoalPenalty: number;
-  bigChanceMissedPenalty: number;
-  bigChanceCreatedPoints: number;
-  clearanceOffLinePoints: number;
-  lastManTacklePoints: number;
-  woodworkPoints: number;
+  penaltyWonPoints: { GK: number; DEF: number; MID: number; FWD: number };
+  penaltyConcededPenalty: { GK: number; DEF: number; MID: number; FWD: number };
+  errorLeadingToGoalPenalty: { GK: number; DEF: number; MID: number; FWD: number };
+  bigChanceMissedPenalty: { GK: number; DEF: number; MID: number; FWD: number };
+  bigChanceCreatedPoints: { GK: number; DEF: number; MID: number; FWD: number };
+  clearanceOffLinePoints: { GK: number; DEF: number; MID: number; FWD: number };
+  lastManTacklePoints: { GK: number; DEF: number; MID: number; FWD: number };
+  woodworkPoints: { GK: number; DEF: number; MID: number; FWD: number };
   tacklePoints: { GK: number; DEF: number; MID: number; FWD: number };
   interceptionPoints: { GK: number; DEF: number; MID: number; FWD: number };
-  blockPoints: number;
-  foulPenalty: number;
+  blockPoints: { GK: number; DEF: number; MID: number; FWD: number };
+  foulPenalty: { GK: number; DEF: number; MID: number; FWD: number };
 }
 
 export interface ScoringRules {

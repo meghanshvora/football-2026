@@ -66,29 +66,40 @@ points for minutes played.
 |---|---|
 | Goal | GK +10 · DEF +6 · MID +5 · FWD +4 |
 | Assist | GK +5 · DEF +4 · MID +3 · FWD +3 |
-| Hat-trick (goals) | +10 bonus |
-| Hat-trick (assists) | +15 bonus |
-| Chance created / shot on target / dribble | +1 each |
+| Hat-trick (goals) | GK +100 · DEF +30 · MID +15 · FWD +10 |
+| Hat-trick (assists) | GK +100 · DEF +30 · MID +15 · FWD +10 |
+| Chance created | GK +3 · DEF +1.5 · MID +1 · FWD +1 |
+| Shot on target | GK +5 · DEF +2 · MID +1.5 · FWD +1 |
+| Dribble | GK +3 · DEF +2 · MID +1.5 · FWD +1 |
 | Clean sheet | GK & DEF +4 · MID +1 |
 | Save | GK +2 each, plus +1 per 3 saves |
-| Clearance | +0.5 |
+| Clearance | GK +0.25 · DEF +0.5 · MID +1 · FWD +1.5 |
 | Ball recovered | +1 for outfield players (not GK) |
 | Goal conceded (GK/DEF) | −1 each |
-| Yellow / red card | −1 / −3 |
-| Own goal | −2 |
-| Penalty won / conceded | +2 / −2 |
+| Yellow card | GK −1 · DEF −0.5 · MID −1 · FWD −2 |
+| Red card | GK −5 · DEF −4 · MID −3 · FWD −3 |
+| Own goal | GK −2 · DEF −2 · MID −3 · FWD −4 |
+| Penalty won | GK +5 · DEF +4 · MID +2 · FWD +2 |
+| Penalty conceded | GK −3 · DEF −2 · MID −2.5 · FWD −3 |
 | Tackle / interception | +0.5 each |
-| Block | +1 |
-| Foul committed | −0.5 |
-| Big chance created / missed | +2 / −1 |
-| Clearance off the line | +3 |
-| Last-man tackle | +2 |
-| Hit the woodwork | +1 |
-| Error leading to goal | −3 |
+| Block | GK +1 · DEF +1 · MID +1.5 · FWD +2 |
+| Foul committed | GK −1 · DEF −0.5 · MID −0.5 · FWD −0.5 |
+| Big chance created | GK +5 · DEF +3 · MID +2 · FWD +2 |
+| Big chance missed | GK −0.5 · DEF −0.5 · MID −1 · FWD −2 |
+| Clearance off the line | GK +2 · DEF +3 · MID +4 · FWD +5 |
+| Last-man tackle | GK +2 · DEF +2 · MID +3 · FWD +4 |
+| Hit the woodwork | GK +5 · DEF +2 · MID +1.5 · FWD +1 |
+| Error leading to goal | GK −4 · DEF −3 · MID −2 · FWD −1 |
 | Man of the Match | +5 |
 | Captain / vice-captain | 2x / 1.5x |
 
 **Clean sheet** requires any minutes played (not the FPL 60-minute threshold).
+
+**Almost every rule is tapered by position**, on one principle: the more
+unexpected an action is for that position, the more it is worth. Defensive work
+by attackers and blame for mistakes invert it — a forward blocking a shot earns
+more than a defender does, and a striker missing a big chance is judged harder
+than a defender missing one.
 
 **Man of the Match** is awarded automatically to the highest match rating in
 each fixture. Override it with a `motm` entry in `league-config.json`.

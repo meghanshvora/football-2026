@@ -53,8 +53,23 @@ describe('computeMatchPoints', () => {
 
   it('adds hat-trick bonus for 3+ goals', () => {
     const result = computeMatchPoints({ ...baseStat, goals: 3 }, 'MID', DEFAULT_SCORING_RULES);
-    expect(result.breakdown.hatTrickBonus).toBe(10);
-    expect(result.rawPoints).toBe(25);
+    expect(result.breakdown.hatTrickBonus).toBe(15);
+    expect(result.rawPoints).toBe(30); // 3 goals x5 + 15 bonus
+  });
+
+  it('tapers both hat-trick bonuses steeply by position', () => {
+    const goals = (pos: 'GK' | 'DEF' | 'MID' | 'FWD') =>
+      computeMatchPoints({ ...baseStat, goals: 3 }, pos, DEFAULT_SCORING_RULES).breakdown
+        .hatTrickBonus;
+    const assists = (pos: 'GK' | 'DEF' | 'MID' | 'FWD') =>
+      computeMatchPoints({ ...baseStat, assists: 3 }, pos, DEFAULT_SCORING_RULES).breakdown
+        .hatTrickAssistBonus;
+    for (const fn of [goals, assists]) {
+      expect(fn('GK')).toBe(100);
+      expect(fn('DEF')).toBe(30);
+      expect(fn('MID')).toBe(15);
+      expect(fn('FWD')).toBe(10);
+    }
   });
 
   it('adds hat-trick assist bonus for 3+ assists', () => {
@@ -209,11 +224,11 @@ describe('manual adjustments (no API source)', () => {
     expect(result.breakdown.interceptions).toBe(2); // 4 x 0.5 for a defender
     expect(result.breakdown.blocks).toBe(3);
     expect(result.breakdown.foulsCommitted).toBe(-1);
-    expect(result.breakdown.penaltiesWon).toBe(2);
+    expect(result.breakdown.penaltiesWon).toBe(4); // defenders rarely win one
     expect(result.breakdown.penaltiesConceded).toBe(-2);
     expect(result.breakdown.errorLeadingToGoal).toBe(-3);
-    expect(result.breakdown.bigChancesMissed).toBe(-1);
-    expect(result.rawPoints).toBe(3);
+    expect(result.breakdown.bigChancesMissed).toBe(-0.5); // less a defender's job
+    expect(result.rawPoints).toBe(5.5);
   });
 
   it('scores tackles by position', () => {
@@ -249,9 +264,9 @@ describe('manual adjustments (no API source)', () => {
     );
     expect(result.breakdown.clearanceOffLine).toBe(3);
     expect(result.breakdown.lastManTackle).toBe(2);
-    expect(result.breakdown.woodwork).toBe(1);
-    expect(result.breakdown.bigChancesCreated).toBe(2);
-    expect(result.rawPoints).toBe(8);
+    expect(result.breakdown.woodwork).toBe(2);
+    expect(result.breakdown.bigChancesCreated).toBe(3);
+    expect(result.rawPoints).toBe(10);
   });
 
   it('mirrors big chances created against big chances missed', () => {
@@ -276,6 +291,46 @@ describe('manual adjustments (no API source)', () => {
     }
   });
 
+  it('tapers attacking output upward for deeper positions', () => {
+    const sot = (pos: 'GK' | 'DEF' | 'MID' | 'FWD') =>
+      computeMatchPoints({ ...baseStat, shotsOnTarget: 1 }, pos, DEFAULT_SCORING_RULES).breakdown
+        .shotsOnTarget;
+    expect(sot('GK')).toBe(5);
+    expect(sot('DEF')).toBe(2);
+    expect(sot('MID')).toBe(1.5);
+    expect(sot('FWD')).toBe(1);
+  });
+
+  it('tapers defensive work upward for attacking positions', () => {
+    const clear = (pos: 'GK' | 'DEF' | 'MID' | 'FWD') =>
+      computeMatchPoints({ ...baseStat, clearances: 2 }, pos, DEFAULT_SCORING_RULES).breakdown
+        .clearances;
+    expect(clear('GK')).toBe(0.5);
+    expect(clear('DEF')).toBe(1);
+    expect(clear('MID')).toBe(2);
+    expect(clear('FWD')).toBe(3);
+  });
+
+  it('scales blame by how culpable the position is', () => {
+    const red = (pos: 'GK' | 'DEF' | 'MID' | 'FWD') =>
+      computeMatchPoints({ ...baseStat, redCards: 1 }, pos, DEFAULT_SCORING_RULES).breakdown
+        .redCards;
+    expect(red('GK')).toBe(-5);
+    expect(red('FWD')).toBe(-3);
+
+    const og = (pos: 'GK' | 'DEF' | 'MID' | 'FWD') =>
+      computeMatchPoints({ ...baseStat, ownGoals: 1 }, pos, DEFAULT_SCORING_RULES).breakdown
+        .ownGoals;
+    expect(og('DEF')).toBe(-2);
+    expect(og('FWD')).toBe(-4);
+
+    const err = (pos: 'GK' | 'DEF' | 'MID' | 'FWD') =>
+      computeMatchPoints({ ...baseStat, errorsLeadingToGoal: 1 }, pos, DEFAULT_SCORING_RULES)
+        .breakdown.errorLeadingToGoal;
+    expect(err('GK')).toBe(-4);
+    expect(err('FWD')).toBe(-1);
+  });
+
   it('omits a zero-valued rule rather than showing +0', () => {
     const rules = {
       ...DEFAULT_SCORING_RULES,
@@ -289,7 +344,7 @@ describe('manual adjustments (no API source)', () => {
     const saved = computeMatchPoints({ ...baseStat, penaltiesSaved: 1 }, 'GK', DEFAULT_SCORING_RULES);
     expect(saved.breakdown.penaltySaved).toBe(5);
     const missed = computeMatchPoints({ ...baseStat, penaltiesMissed: 1 }, 'FWD', DEFAULT_SCORING_RULES);
-    expect(missed.breakdown.penaltyMissed).toBe(-2);
+    expect(missed.breakdown.penaltyMissed).toBe(-3); // a striker should score it
   });
 
   it('applies a free-form bonus in either direction', () => {
@@ -348,10 +403,10 @@ describe('real Pitch API payloads', () => {
     );
     expect(result.breakdown.clearances).toBe(1);
     expect(result.breakdown.ballsRecovered).toBe(1);
-    expect(result.breakdown.chancesCreated).toBe(1);
-    expect(result.breakdown.shotsOnTarget).toBe(1);
+    expect(result.breakdown.chancesCreated).toBe(1.5); // defender creating is rarer
+    expect(result.breakdown.shotsOnTarget).toBe(2);
     expect(result.breakdown.goalsConceded).toBe(-2);
-    expect(result.rawPoints).toBe(2);
+    expect(result.rawPoints).toBe(3.5);
   });
 
   it('scores Rayan Cherki (MID, m_4HsQJz): 2 goals + 1 yellow', () => {
