@@ -31,7 +31,7 @@ async function main() {
   const { runSeasonSync } = await import('../lib/sync');
   const { getDb } = await import('../lib/db');
   const { COLLECTIONS } = await import('../lib/collections');
-  const { getLeaderboard, getPlayerScores } = await import('../lib/aggregation');
+  const { getLeaderboard, getPlayerScores, persistTeamTotals } = await import('../lib/aggregation');
   const { applyLeagueConfig } = await import('../lib/league-config');
   const { recalculateAllPoints } = await import('../lib/recalculate');
   const { auditSquads, markBackfilled, playersNeedingBackfill, syncPlayerClubs } = await import(
@@ -113,6 +113,10 @@ async function main() {
   const recalc = await recalculateAllPoints();
   console.log(`recomputed ${recalc.computed}/${recalc.statsTotal} stat lines`);
   recalc.errors.forEach((e) => console.log(`  ! ${e}`));
+
+  console.log('\n=== LEADERBOARD ===');
+  await persistTeamTotals();
+  console.log('team totals saved');
 
   const stillUnmapped = await db.collection(COLLECTIONS.players).find({ pitchId: null }).toArray();
   if (stillUnmapped.length) {

@@ -5,9 +5,8 @@ name: Matchday
 # back-fill. Running the CLI here instead removes both limits.
 on:
   schedule:
-    # UTC. Covers the hours after European evening kickoffs settle, and again
-    # later in case results were still being finalised on the first pass.
-    - cron: '0 22,1,4 * * *'
+    # 05:00 IST (23:30 UTC) — once daily, after European evening kickoffs settle.
+    - cron: '30 23 * * *'
   workflow_dispatch:
 
 # Two runs must never force a back-fill over the same collections at once.

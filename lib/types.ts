@@ -102,6 +102,9 @@ export interface FantasyTeam {
   name: string;
   owners: string[];
   purseSpent: number;
+  /** Denormalised season total, refreshed after every matchday sync. */
+  totalPoints?: number;
+  totalsUpdatedAt?: Date;
 }
 
 export interface SquadEntry {

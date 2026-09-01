@@ -84,6 +84,21 @@ export async function aggregateTeamPoints(teamId: ObjectId) {
   return { total: round2(total), byFixture, rules };
 }
 
+/** Writes each team's season total to `fantasy_teams` after a matchday sync. */
+export async function persistTeamTotals() {
+  const db = await getDb();
+  const teams = await db.collection(COLLECTIONS.fantasyTeams).find({}).toArray();
+  const now = new Date();
+  await Promise.all(
+    teams.map(async (team) => {
+      const { total } = await aggregateTeamPoints(team._id);
+      await db
+        .collection(COLLECTIONS.fantasyTeams)
+        .updateOne({ _id: team._id }, { $set: { totalPoints: total, totalsUpdatedAt: now } });
+    })
+  );
+}
+
 export async function getLeaderboard() {
   const db = await getDb();
   const teams = await db.collection(COLLECTIONS.fantasyTeams).find({}).toArray();
@@ -415,11 +430,9 @@ export async function getLeaderboardWithMovement(): Promise<{
   const ledger = await db.collection<PointsLedgerEntry>(COLLECTIONS.pointsLedger).find({}).toArray();
 
   const squadByPlayer = new Map(squad.map((s) => [s.playerId.toString(), s]));
-  const total = new Map<string, number>();
   const beforeLatest = new Map<string, number>();
   const gameweek = new Map<string, number>();
   for (const team of teams) {
-    total.set(team._id.toString(), 0);
     beforeLatest.set(team._id.toString(), 0);
     gameweek.set(team._id.toString(), 0);
   }
@@ -428,15 +441,24 @@ export async function getLeaderboardWithMovement(): Promise<{
     const squadEntry = squadByPlayer.get(entry.playerId.toString());
     if (!squadEntry) continue;
     const teamKey = squadEntry.teamId.toString();
-    if (!total.has(teamKey)) continue;
+    if (!gameweek.has(teamKey)) continue;
     const { finalPoints } = applyCaptainMultiplier(entry.rawPoints, squadEntry, rules);
-    total.set(teamKey, (total.get(teamKey) ?? 0) + finalPoints);
     if (latestFixtureIds.has(entry.fixtureId.toString())) {
       gameweek.set(teamKey, (gameweek.get(teamKey) ?? 0) + finalPoints);
     } else {
       beforeLatest.set(teamKey, (beforeLatest.get(teamKey) ?? 0) + finalPoints);
     }
   }
+
+  // Season totals use the same path as team pages so the standings always match.
+  const totals = await Promise.all(
+    teams.map(async (team) => {
+      const key = team._id.toString();
+      const { total } = await aggregateTeamPoints(team._id);
+      return { key, totalPoints: total };
+    })
+  );
+  const total = new Map(totals.map((t) => [t.key, t.totalPoints]));
 
   const currentRanks = rankOf(total);
   const previousRanks = rankOf(beforeLatest);
@@ -450,7 +472,7 @@ export async function getLeaderboardWithMovement(): Promise<{
       teamId: key,
       name: team.name as string,
       owners: (team.owners as string[]) ?? [],
-      totalPoints: round2(total.get(key) ?? 0),
+      totalPoints: total.get(key) ?? 0,
       gameweekPoints: round2(gameweek.get(key) ?? 0),
       rank,
       previousRank,

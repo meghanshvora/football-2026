@@ -3,6 +3,7 @@ import { runSeasonSync } from '@/lib/sync';
 import { applyLeagueConfig } from '@/lib/league-config';
 import { recalculateAllPoints } from '@/lib/recalculate';
 import { markBackfilled, playersNeedingBackfill, syncPlayerClubs } from '@/lib/audit';
+import { persistTeamTotals } from '@/lib/aggregation';
 import { ensureCompetitionsConfigured } from '@/lib/competitions';
 import { searchIndexedPlayers } from '@/lib/player-index';
 import { getDb } from '@/lib/db';
@@ -68,6 +69,9 @@ export async function POST(request: NextRequest) {
 
     const recalc = await recalculateAllPoints();
     log.push(`Recomputed ${recalc.computed}/${recalc.statsTotal} stat lines`);
+
+    await persistTeamTotals();
+    log.push('Leaderboard totals saved');
 
     const stillUnmapped = await db
       .collection<Player>(COLLECTIONS.players)

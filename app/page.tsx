@@ -38,7 +38,7 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/leaderboard')
+    fetch('/api/leaderboard', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         setRows(data.leaderboard ?? []);

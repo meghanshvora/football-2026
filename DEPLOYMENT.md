@@ -94,8 +94,8 @@ site until you rebuild:
 ## Nightly automation (GitHub Actions)
 
 `.github/workflows/matchday.yml` runs `npm run matchday` automatically at
-**22:00, 01:00 and 04:00 UTC** every night, so results land without anyone
-pressing anything.
+**05:00 IST (23:30 UTC)** every night, so results land without anyone pressing
+anything.
 
 It runs the CLI directly against Atlas rather than calling the website, which
 matters: Vercel's Hobby plan caps functions at 60 seconds and allows only **one
@@ -127,11 +127,11 @@ confirm they work; the schedule itself cannot be tested until it fires.
 - **Scheduled workflows are disabled after 60 days of repository inactivity.**
   Any commit, or one manual *Run workflow*, re-arms them. Mid-season this will
   not come up; over a summer break it will.
-- GitHub schedules are best-effort and can be delayed under load. Three runs a
-  night makes that harmless.
+- GitHub schedules are best-effort and can be delayed under load. The single
+  05:00 IST run is timed for after European evening kickoffs have settled.
 - Runs are idempotent — already-ingested fixtures are skipped — so a night with
   no football costs a few seconds.
-- Cost: roughly 2 minutes per run, about 180 of the 2,000 free minutes a month.
+- Cost: roughly 2 minutes per run, about 60 of the 2,000 free minutes a month.
 - The `matchday` concurrency group prevents two runs overlapping.
 
 You can still press **Run matchday sync** on `/manage` at any time; the two
