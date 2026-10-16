@@ -21,6 +21,7 @@ type TeamDetail = {
     isCaptain: boolean;
     isViceCaptain: boolean;
     mapped: boolean;
+    outsideClub: { name: string; competition: string } | null;
     totalPoints: number;
     matchdays: Array<{ fixtureId: string; round: string | null; finalPoints: number }>;
   }>;
@@ -142,11 +143,13 @@ export default function TeamPage({ params }: { params: { teamId: string } }) {
                     <CaptainChip isCaptain={p.isCaptain} isViceCaptain={p.isViceCaptain} />
                   </Box>
                   <Typography variant="caption" color="text.secondary">
-                    {p.club ?? 'club unknown'}
+                    {p.outsideClub?.name ?? p.club ?? 'club unknown'}
                     {' · '}
-                    {p.mapped
-                      ? `${p.matchdays.length} appearance${p.matchdays.length === 1 ? '' : 's'}`
-                      : 'club unconfirmed, no appearances yet'}
+                    {p.outsideClub
+                      ? `left the leagues — not scoring (${p.matchdays.length} scoring appearance${p.matchdays.length === 1 ? '' : 's'})`
+                      : p.mapped
+                        ? `${p.matchdays.length} appearance${p.matchdays.length === 1 ? '' : 's'}`
+                        : 'club unconfirmed, no appearances yet'}
                   </Typography>
                 </Box>
 

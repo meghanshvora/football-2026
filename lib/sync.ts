@@ -16,6 +16,7 @@ import { computeMatchPoints } from '@/lib/scoring';
 import { getLatestScoringRules } from '@/lib/aggregation';
 import { recordPlayersSeen } from '@/lib/player-index';
 import { getCompetitions } from '@/lib/competitions';
+import { isDomesticLeague, markOutsideClub, clearOutsideClub } from '@/lib/eligibility';
 import type {
   Club,
   Competition,
@@ -30,10 +31,13 @@ import type {
 export interface FixtureResult {
   statsWritten: number;
   pointsComputed: number;
+  /** Appearances skipped because the player was turning out for a club outside
+   *  the Premier League and La Liga. */
+  ineligible: string[];
   errors: string[];
 }
 
-const EMPTY: FixtureResult = { statsWritten: 0, pointsComputed: 0, errors: [] };
+const EMPTY: FixtureResult = { statsWritten: 0, pointsComputed: 0, ineligible: [], errors: [] };
 
 function defaultDate(): string {
   const d = new Date();
@@ -158,6 +162,7 @@ async function processFixture(
   const { version, rules } = await getLatestScoringRules();
   let statsWritten = 0;
   let pointsComputed = 0;
+  const ineligible: string[] = [];
   const errors: string[] = [];
 
   for (const row of playerStats) {
@@ -165,6 +170,38 @@ async function processFixture(
     // Pitch returns position_id: null on every row.
     const internalPlayer = playerByPitchId.get(row.player.id);
     if (!internalPlayer) continue;
+
+    // Only the two auctioned leagues score. European fixtures are full of clubs
+    // from leagues we do not run, so a player who has moved abroad would
+    // otherwise keep scoring from his new club's European campaign. The club he
+    // lined up for here is the authority — `players.clubId` still reads as his
+    // old domestic club until the index catches up, and for a foreign club it
+    // never will.
+    const appearanceClub = clubMap.get(row.team_id);
+    const appearanceLeague = appearanceClub?.league ?? league;
+    if (!isDomesticLeague(appearanceLeague)) {
+      ineligible.push(
+        `${internalPlayer.name} played for ${appearanceClub?.name ?? row.team_id} (${appearanceLeague}) — not scored`
+      );
+      // A re-sync must undo anything written before this gate existed, so the
+      // invariant holds: player_match_stats and points_ledger only ever hold
+      // appearances made for a Premier League or La Liga club.
+      await Promise.all([
+        db
+          .collection(COLLECTIONS.playerMatchStats)
+          .deleteOne({ fixtureId: fixture._id, playerId: internalPlayer._id }),
+        db
+          .collection(COLLECTIONS.pointsLedger)
+          .deleteOne({ fixtureId: fixture._id, playerId: internalPlayer._id }),
+      ]);
+      await markOutsideClub(internalPlayer, {
+        name: appearanceClub?.name ?? row.team_id,
+        competition: appearanceLeague,
+        asOf: fixtureDoc.date,
+      });
+      continue;
+    }
+    await clearOutsideClub(internalPlayer, fixtureDoc.date);
 
     const isHome = row.team_id === apiMatch.home_team.id;
     const teamGoalsConceded = isHome ? (apiMatch.score_away ?? 0) : (apiMatch.score_home ?? 0);
@@ -234,7 +271,7 @@ async function processFixture(
     .collection<Fixture>(COLLECTIONS.fixtures)
     .updateOne({ _id: fixture._id }, { $set: { statsProcessed: true } });
 
-  return { statsWritten, pointsComputed, errors };
+  return { statsWritten, pointsComputed, ineligible, errors };
 }
 
 async function openSyncLog(date: string) {
@@ -270,6 +307,7 @@ async function runBatched(
   let fixturesProcessed = 0;
   let statsWritten = 0;
   let pointsComputed = 0;
+  const ineligible: string[] = [];
   const errors: string[] = [];
 
   for (let i = 0; i < matches.length; i += 5) {
@@ -292,11 +330,12 @@ async function runBatched(
       fixturesProcessed += 1;
       statsWritten += result.statsWritten;
       pointsComputed += result.pointsComputed;
+      ineligible.push(...result.ineligible);
       errors.push(...result.errors);
     }
   }
 
-  return { fixturesProcessed, statsWritten, pointsComputed, errors };
+  return { fixturesProcessed, statsWritten, pointsComputed, ineligible, errors };
 }
 
 /**
@@ -377,6 +416,7 @@ export async function runSeasonSync(options?: {
       fixturesProcessed: candidates.length,
       statsWritten: 0,
       pointsComputed: 0,
+      ineligible: [],
       errors: [],
       success: true,
     };
@@ -394,6 +434,7 @@ export async function runSeasonSync(options?: {
       fixturesProcessed: 0,
       statsWritten: 0,
       pointsComputed: 0,
+      ineligible: [],
       errors: [String(err)],
       success: false,
     });

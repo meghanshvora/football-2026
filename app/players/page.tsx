@@ -27,6 +27,7 @@ type PlayerRow = {
   league: string;
   club: string | null;
   mapped: boolean;
+  outsideClub: { name: string; competition: string } | null;
   teamId: string | null;
   teamName: string | null;
   isCaptain: boolean;
@@ -201,7 +202,8 @@ export default function PlayersPage() {
                     noWrap
                     sx={{ display: 'block', fontStyle: p.mapped ? 'normal' : 'italic' }}
                   >
-                    {p.club ?? '—'} · {p.teamName} · {p.appearances} app
+                    {p.outsideClub ? `${p.outsideClub.name} — not scoring` : p.club ?? '—'} ·{' '}
+                    {p.teamName} · {p.appearances} app
                     {p.appearances === 1 ? '' : 's'}
                   </Typography>
                 </Box>
@@ -253,6 +255,15 @@ export default function PlayersPage() {
                             sx={{ ml: 1, height: 18, fontSize: '0.62rem' }}
                           />
                         )}
+                        {p.outsideClub && (
+                          <Chip
+                            label="left the leagues"
+                            size="small"
+                            color="warning"
+                            variant="outlined"
+                            sx={{ ml: 1, height: 18, fontSize: '0.62rem' }}
+                          />
+                        )}
                       </Box>
                     </TableCell>
                     <TableCell>
@@ -266,10 +277,14 @@ export default function PlayersPage() {
                           fontStyle: p.mapped ? 'normal' : 'italic',
                         }}
                       >
-                        {p.club ?? '—'}
+                        {p.outsideClub?.name ?? p.club ?? '—'}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        {p.mapped ? p.league : 'unconfirmed'}
+                        {p.outsideClub
+                          ? `${p.outsideClub.competition} — no points`
+                          : p.mapped
+                            ? p.league
+                            : 'unconfirmed'}
                       </Typography>
                     </TableCell>
                     <TableCell>
@@ -304,7 +319,9 @@ export default function PlayersPage() {
 
       <Typography variant="caption" color="text.secondary" sx={{ mt: 2, display: 'block' }}>
         Names are tinted by the team that owns them. Points include captain (2x) and vice-captain
-        (1.5x) multipliers. An italic club is unconfirmed — that player has not featured yet.
+        (1.5x) multipliers. An italic club is unconfirmed — that player has not featured yet. A
+        player marked “left the leagues” has transferred outside the Premier League and La Liga:
+        he keeps what he scored before the move and earns nothing after it.
       </Typography>
     </AppShell>
   );

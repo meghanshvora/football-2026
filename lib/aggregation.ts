@@ -289,6 +289,9 @@ export interface PlayerScoreRow {
   league: string;
   club: string | null;
   mapped: boolean;
+  /** Set when the player has left the Premier League and La Liga. He keeps what
+   *  he scored before the move and earns nothing after it. */
+  outsideClub: { name: string; competition: string } | null;
   teamId: string | null;
   teamName: string | null;
   isCaptain: boolean;
@@ -372,6 +375,9 @@ export async function getPlayerScores(options?: { round?: string }): Promise<Pla
       league: player.league,
       club: clubMap.get(player.clubId.toString())?.name ?? null,
       mapped: Boolean(player.pitchId),
+      outsideClub: player.outsideClub
+        ? { name: player.outsideClub.name, competition: player.outsideClub.competition }
+        : null,
       teamId: team ? team._id.toString() : null,
       teamName: team ? (team.name as string) : null,
       isCaptain: squadEntry?.isCaptain ?? false,
@@ -619,6 +625,9 @@ export async function getPlayerDetail(playerId: string) {
       league: player.league,
       club: club?.name ?? null,
       mapped: Boolean(player.pitchId),
+      outsideClub: player.outsideClub
+        ? { name: player.outsideClub.name, competition: player.outsideClub.competition }
+        : null,
       teamId: team ? team._id.toString() : null,
       teamName: team ? (team.name as string) : null,
       isCaptain: squadEntry?.isCaptain ?? false,

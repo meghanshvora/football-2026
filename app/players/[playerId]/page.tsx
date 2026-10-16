@@ -87,6 +87,7 @@ type Detail = {
     league: string;
     club: string | null;
     mapped: boolean;
+    outsideClub: { name: string; competition: string } | null;
     teamId: string | null;
     teamName: string | null;
     isCaptain: boolean;
@@ -204,6 +205,16 @@ export default function PlayerPage({ params }: { params: { playerId: string } })
             color="error"
             size="small"
             sx={{ mt: 1.5 }}
+          />
+        )}
+
+        {player.outsideClub && (
+          <Chip
+            label={`Now at ${player.outsideClub.name} — outside the Premier League and La Liga, so nothing he does there scores. Points earned before the move stand.`}
+            color="warning"
+            variant="outlined"
+            size="small"
+            sx={{ mt: 1.5, height: 'auto', py: 0.6, '& .MuiChip-label': { whiteSpace: 'normal' } }}
           />
         )}
 

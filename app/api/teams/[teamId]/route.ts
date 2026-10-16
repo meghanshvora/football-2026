@@ -60,6 +60,7 @@ export async function GET(_request: Request, context: { params: { teamId: string
       isCaptain: boolean;
       isViceCaptain: boolean;
       mapped: boolean;
+      outsideClub: { name: string; competition: string } | null;
       totalPoints: number;
       matchdays: Matchday[];
     }
@@ -83,6 +84,9 @@ export async function GET(_request: Request, context: { params: { teamId: string
       isCaptain: squadEntry.isCaptain,
       isViceCaptain: squadEntry.isViceCaptain,
       mapped: Boolean(player.pitchId),
+      outsideClub: player.outsideClub
+        ? { name: player.outsideClub.name, competition: player.outsideClub.competition }
+        : null,
       totalPoints: 0,
       matchdays: [] as Matchday[],
     };
@@ -124,6 +128,9 @@ export async function GET(_request: Request, context: { params: { teamId: string
       isCaptain: entry.isCaptain,
       isViceCaptain: entry.isViceCaptain,
       mapped: Boolean(player.pitchId),
+      outsideClub: player.outsideClub
+        ? { name: player.outsideClub.name, competition: player.outsideClub.competition }
+        : null,
       totalPoints: 0,
       matchdays: [],
     });

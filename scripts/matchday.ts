@@ -34,6 +34,7 @@ async function main() {
   const { getLeaderboard, getPlayerScores, persistTeamTotals } = await import('../lib/aggregation');
   const { applyLeagueConfig } = await import('../lib/league-config');
   const { recalculateAllPoints } = await import('../lib/recalculate');
+  const { sweepIneligibleScoring } = await import('../lib/eligibility');
   const { auditSquads, markBackfilled, playersNeedingBackfill, syncPlayerClubs } = await import(
     '../lib/audit'
   );
@@ -50,6 +51,10 @@ async function main() {
   console.log(
     `\nfixtures ${sync.fixturesProcessed} · stat lines ${sync.statsWritten} · ledger entries ${sync.pointsComputed}`
   );
+  if (sync.ineligible.length) {
+    console.log(`\n=== NOT SCORED — OUTSIDE PL/LA LIGA (${sync.ineligible.length}) ===`);
+    sync.ineligible.forEach((m) => console.log(`  ${m}`));
+  }
   sync.errors.forEach((e) => console.log(`  ! ${e}`));
 
   if (dryRun) return;
@@ -113,6 +118,20 @@ async function main() {
   const recalc = await recalculateAllPoints();
   console.log(`recomputed ${recalc.computed}/${recalc.statsTotal} stat lines`);
   recalc.errors.forEach((e) => console.log(`  ! ${e}`));
+
+  // Only Premier League and La Liga clubs score. European fixtures bring in
+  // clubs from leagues we do not run, so anything a transferred-out player did
+  // for his new club is swept before totals are written. Pure database work —
+  // no extra Pitch requests.
+  const sweep = await sweepIneligibleScoring();
+  if (sweep.statsDeleted || sweep.ledgerDeleted || sweep.flagged.length) {
+    console.log('\n=== ELIGIBILITY SWEEP ===');
+    sweep.details.forEach((d) => console.log(`  ${d}`));
+    sweep.flagged.forEach((f) => console.log(`  ${f}`));
+    console.log(
+      `  removed ${sweep.statsDeleted} stat lines and ${sweep.ledgerDeleted} ledger entries`
+    );
+  }
 
   console.log('\n=== LEADERBOARD ===');
   await persistTeamTotals();

@@ -33,6 +33,20 @@ export interface Player {
    *  Absent on a player added or linked mid-season, which is what triggers
    *  the back-fill that collects the matches they played before we knew them. */
   backfilledAt?: Date;
+  /** Set when the player's latest appearance was for a club outside the
+   *  Premier League and La Liga — a transfer out of the auction's two leagues.
+   *  He stays in his squad and keeps the points he earned before the move, but
+   *  scores nothing while this is set. Cleared by a later domestic appearance. */
+  outsideClub?: OutsideClub | null;
+}
+
+/** The non-domestic club a player has moved to, as last observed in a fixture. */
+export interface OutsideClub {
+  name: string;
+  /** Competition we saw him in — Pitch gives us no league for foreign clubs. */
+  competition: CompetitionName;
+  /** Date of that fixture, so an out-of-order sync cannot stale-overwrite this. */
+  asOf: Date;
 }
 
 export interface Fixture {
@@ -207,6 +221,8 @@ export interface SyncLog {
   fixturesProcessed: number;
   statsWritten: number;
   pointsComputed: number;
+  /** Appearances skipped because the player had moved outside PL/La Liga. */
+  ineligible?: string[];
   errors: string[];
   success: boolean;
 }

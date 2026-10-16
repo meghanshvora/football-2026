@@ -48,13 +48,30 @@ npm run dev
 
 ## Competitions
 
-The sync is competition-driven. Premier League and La Liga score today;
-Champions, Europa and Conference League are enabled and will start scoring the
-moment Pitch publishes 2026/2027 fixtures for them (it currently has none).
-Pitch carries no domestic cups, so FA Cup / Carabao / Copa del Rey cannot be
-scored from this provider.
+The sync is competition-driven: Premier League, La Liga, Champions, Europa and
+Conference League. Pitch carries no domestic cups, so FA Cup / Carabao / Copa
+del Rey cannot be scored from this provider.
 
-European appearances earn points but never change a player's league or club for
+**Only Premier League and La Liga clubs score.** A player earns points in any
+competition his club enters, Europe included — but the club he lines up for must
+play in one of the two auctioned leagues. The moment he turns out for anyone
+else, that appearance is worth nothing: Nick Woltemade keeps the 6 points he
+took for Newcastle and scores nothing for Juventus in the Europa League. He
+stays in his squad, marked "left the leagues", and starts scoring again if he
+returns to either league.
+
+The rule is enforced in three places so no path can reintroduce the points: the
+sync refuses to write the appearance, `recalculateAllPoints` refuses to score a
+stat line left behind by an older ingest, and `sweepIneligibleScoring` deletes
+anything already stored. `npm run matchday` runs all three. To repair existing
+data without touching the Pitch API at all:
+
+```bash
+npm run fix:eligibility:dry   # report which appearances would stop scoring
+npm run fix:eligibility       # strip them and rewrite team totals
+```
+
+European appearances never change a player's league or club for
 squad-eligibility — those come only from the two domestic leagues.
 
 ## Scoring

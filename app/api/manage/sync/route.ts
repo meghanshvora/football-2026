@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { runSeasonSync } from '@/lib/sync';
 import { applyLeagueConfig } from '@/lib/league-config';
 import { recalculateAllPoints } from '@/lib/recalculate';
+import { sweepIneligibleScoring } from '@/lib/eligibility';
 import { markBackfilled, playersNeedingBackfill, syncPlayerClubs } from '@/lib/audit';
 import { persistTeamTotals } from '@/lib/aggregation';
 import { ensureCompetitionsConfigured } from '@/lib/competitions';
@@ -70,6 +71,13 @@ export async function POST(request: NextRequest) {
     const recalc = await recalculateAllPoints();
     log.push(`Recomputed ${recalc.computed}/${recalc.statsTotal} stat lines`);
 
+    // Only Premier League and La Liga clubs score, so anything a player did for
+    // a club outside those two leagues is stripped before totals are written.
+    // Database-only — it costs no Pitch requests.
+    const sweep = await sweepIneligibleScoring();
+    if (sync.ineligible.length) log.push(...sync.ineligible);
+    log.push(...sweep.details, ...sweep.flagged);
+
     await persistTeamTotals();
     log.push('Leaderboard totals saved');
 
@@ -82,6 +90,7 @@ export async function POST(request: NextRequest) {
       fixturesProcessed: sync.fixturesProcessed,
       statsWritten: sync.statsWritten,
       pointsComputed: sync.pointsComputed,
+      ineligible: [...sync.ineligible, ...sweep.details],
       newlyMapped,
       stillUnmapped,
       errors: sync.errors,

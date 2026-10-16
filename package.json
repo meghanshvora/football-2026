@@ -15,7 +15,9 @@
     "matchday:dry": "tsx scripts/matchday.ts --dry-run",
     "map:players": "tsx scripts/map-players.ts",
     "map:index": "tsx scripts/map-players.ts --rebuild",
-    "fix:positions": "tsx scripts/fix-positions.ts"
+    "fix:positions": "tsx scripts/fix-positions.ts",
+    "fix:eligibility": "tsx scripts/fix-eligibility.ts",
+    "fix:eligibility:dry": "tsx scripts/fix-eligibility.ts --dry-run"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
