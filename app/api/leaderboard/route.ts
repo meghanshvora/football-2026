@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { cachedJson } from '@/lib/http';
 import { getLeaderboardWithMovement, getPlayerScores } from '@/lib/aggregation';
 
 export const dynamic = 'force-dynamic';
@@ -9,12 +9,9 @@ export async function GET() {
     getPlayerScores(),
   ]);
   const owned = players.filter((p) => p.teamName);
-  return NextResponse.json(
-    {
-      leaderboard: rows,
-      latestRound,
-      topPerformer: owned[0] ?? null,
-    },
-    { headers: { 'Cache-Control': 'no-store' } }
-  );
+  return cachedJson({
+    leaderboard: rows,
+    latestRound,
+    topPerformer: owned[0] ?? null,
+  });
 }

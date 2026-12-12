@@ -3,6 +3,8 @@ import { getDb } from '@/lib/db';
 import { COLLECTIONS } from '@/lib/collections';
 import { round2 } from '@/lib/scoring';
 import { toObjectId } from '@/lib/object-id';
+import { isDomesticLeague } from '@/lib/eligibility';
+import { compareRoundsDesc, pickLatestRound } from '@/lib/rounds';
 import type {
   Fixture,
   Player,
@@ -277,9 +279,26 @@ export async function getAvailableRounds(): Promise<string[]> {
   const rounds = await db
     .collection<Fixture>(COLLECTIONS.fixtures)
     .distinct('round', { round: { $ne: null } });
-  return (rounds as string[])
-    .filter(Boolean)
-    .sort((a, b) => Number(b) - Number(a) || b.localeCompare(a));
+  return (rounds as string[]).filter(Boolean).sort(compareRoundsDesc);
+}
+
+/**
+ * The gameweek currently in play, judged by when the Premier League and La Liga
+ * fixtures of each round were actually played — not by the biggest number (a
+ * rescheduled round-23 game would win) nor by European rounds, whose numbering
+ * runs on a different calendar from the domestic gameweeks.
+ */
+/** Half a round of one league: enough that the gameweek column means something. */
+const MIN_FIXTURES_FOR_GAMEWEEK = 5;
+
+export async function getLatestRound(): Promise<string | null> {
+  const db = await getDb();
+  const fixtures = await db
+    .collection<Fixture>(COLLECTIONS.fixtures)
+    .find({ round: { $ne: null }, status: 'finished' }, { projection: { round: 1, date: 1, league: 1 } })
+    .toArray();
+  const domestic = fixtures.filter((f) => isDomesticLeague(f.league));
+  return pickLatestRound(domestic.length ? domestic : fixtures, MIN_FIXTURES_FOR_GAMEWEEK);
 }
 
 export interface PlayerScoreRow {
@@ -421,7 +440,7 @@ export async function getLeaderboardWithMovement(): Promise<{
   const { rules } = await getLatestScoringRules();
 
   const rounds = await getAvailableRounds();
-  const latestRound = rounds[0] ?? null;
+  const latestRound = await getLatestRound();
 
   const fixtures = await db.collection<Fixture>(COLLECTIONS.fixtures).find({}).toArray();
   const latestFixtureIds = new Set(
@@ -456,15 +475,14 @@ export async function getLeaderboardWithMovement(): Promise<{
     }
   }
 
-  // Season totals use the same path as team pages so the standings always match.
-  const totals = await Promise.all(
-    teams.map(async (team) => {
+  // Same rule as aggregateTeamPoints (active squad, captain multiplier, whole
+  // ledger), taken from the pass above instead of three more queries per team.
+  const total = new Map(
+    teams.map((team) => {
       const key = team._id.toString();
-      const { total } = await aggregateTeamPoints(team._id);
-      return { key, totalPoints: total };
+      return [key, round2((beforeLatest.get(key) ?? 0) + (gameweek.get(key) ?? 0))];
     })
   );
-  const total = new Map(totals.map((t) => [t.key, t.totalPoints]));
 
   const currentRanks = rankOf(total);
   const previousRanks = rankOf(beforeLatest);

@@ -16,6 +16,7 @@ import { computeMatchPoints } from '@/lib/scoring';
 import { getLatestScoringRules } from '@/lib/aggregation';
 import { recordPlayersSeen } from '@/lib/player-index';
 import { getCompetitions } from '@/lib/competitions';
+import { normalizeRound } from '@/lib/rounds';
 import { isDomesticLeague, markOutsideClub, clearOutsideClub } from '@/lib/eligibility';
 import type {
   Club,
@@ -395,15 +396,15 @@ export async function runSeasonSync(options?: {
       // round_name only exists on the match resource, not the league list, so
       // it costs an extra request per fixture — skip it when we already know it
       // (which is always the case on a forced re-ingest).
-      let round = knownRound.get(match.id) ?? null;
+      let round = normalizeRound(knownRound.get(match.id));
       if (round === null) {
         try {
-          round = (await fetchMatch(match.id)).round_name ?? null;
+          round = normalizeRound((await fetchMatch(match.id)).round_name);
         } catch {
           // Round is presentational; a failure here must not block scoring.
         }
       }
-      if (options?.round && round !== options.round) continue;
+      if (options?.round && round !== normalizeRound(options.round)) continue;
       candidates.push({ match, competition, round });
     }
   }

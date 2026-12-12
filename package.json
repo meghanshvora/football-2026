@@ -17,7 +17,9 @@
     "map:index": "tsx scripts/map-players.ts --rebuild",
     "fix:positions": "tsx scripts/fix-positions.ts",
     "fix:eligibility": "tsx scripts/fix-eligibility.ts",
-    "fix:eligibility:dry": "tsx scripts/fix-eligibility.ts --dry-run"
+    "fix:eligibility:dry": "tsx scripts/fix-eligibility.ts --dry-run",
+    "fix:rounds": "tsx scripts/fix-rounds.ts",
+    "fix:rounds:dry": "tsx scripts/fix-rounds.ts --dry-run"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

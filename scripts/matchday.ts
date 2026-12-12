@@ -41,7 +41,10 @@ async function main() {
   const { LEAGUE_FULL_NAME } = await import('../lib/branding');
   const { ensureCompetitionsConfigured } = await import('../lib/competitions');
 
+  const { ensureIndexes } = await import('../lib/indexes');
+
   console.log(`${LEAGUE_FULL_NAME}\n`);
+  if (!dryRun) await ensureIndexes(await getDb());
   const comps = await ensureCompetitionsConfigured();
   console.log(
     `Competitions: ${comps.filter((c) => c.enabled).map((c) => c.name).join(', ')}\n`

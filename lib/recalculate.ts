@@ -1,4 +1,4 @@
-import { ObjectId } from 'mongodb';
+import type { AnyBulkWriteOperation } from 'mongodb';
 import { getDb } from '@/lib/db';
 import { COLLECTIONS } from '@/lib/collections';
 import { computeMatchPoints } from '@/lib/scoring';
@@ -20,6 +20,9 @@ export async function recalculateAllPoints() {
   const fixtureLeague = new Map(fixtures.map((f) => [f._id.toString(), f.league]));
   const resolveEligibility = await buildEligibilityResolver(db);
 
+  // One round trip per hundred lines instead of one per line: from a
+  // GitHub runner to Atlas, per-line writes alone cost minutes.
+  const ops: AnyBulkWriteOperation[] = [];
   let computed = 0;
   let skippedIneligible = 0;
   const errors: string[] = [];
@@ -37,9 +40,7 @@ export async function recalculateAllPoints() {
     if (league != null) {
       const { eligible } = resolveEligibility(appearanceTeamPitchId(stat), league);
       if (!eligible) {
-        await db
-          .collection(COLLECTIONS.pointsLedger)
-          .deleteOne({ fixtureId: stat.fixtureId, playerId: stat.playerId });
+        ops.push({ deleteOne: { filter: { fixtureId: stat.fixtureId, playerId: stat.playerId } } });
         skippedIneligible += 1;
         continue;
       }
@@ -66,21 +67,27 @@ export async function recalculateAllPoints() {
       player.position,
       rules
     );
-    await db.collection(COLLECTIONS.pointsLedger).updateOne(
-      { fixtureId: stat.fixtureId, playerId: stat.playerId },
-      {
-        $set: {
-          fixtureId: stat.fixtureId,
-          playerId: stat.playerId,
-          rulesVersion: version,
-          breakdown,
-          rawPoints,
-          computedAt: new Date(),
+    ops.push({
+      updateOne: {
+        filter: { fixtureId: stat.fixtureId, playerId: stat.playerId },
+        update: {
+          $set: {
+            fixtureId: stat.fixtureId,
+            playerId: stat.playerId,
+            rulesVersion: version,
+            breakdown,
+            rawPoints,
+            computedAt: new Date(),
+          },
         },
+        upsert: true,
       },
-      { upsert: true }
-    );
+    });
     computed += 1;
+  }
+
+  for (let i = 0; i < ops.length; i += 100) {
+    await db.collection(COLLECTIONS.pointsLedger).bulkWrite(ops.slice(i, i + 100), { ordered: false });
   }
 
   return { computed, skippedIneligible, errors, statsTotal: stats.length };

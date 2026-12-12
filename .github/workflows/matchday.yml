@@ -14,10 +14,19 @@ concurrency:
   group: matchday
   cancel-in-progress: false
 
+# GitHub disables scheduled workflows after 60 days without a commit. The last
+# step re-enables this one, which resets that clock, so a quiet repo mid-season
+# does not silently stop scoring.
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   matchday:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A normal run is a few minutes now that the ledger is indexed and written in
+    # bulk; the headroom is for back-fills, which re-read every fixture.
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v4
@@ -36,3 +45,9 @@ jobs:
           PITCH_API_KEY: ${{ secrets.PITCH_API_KEY }}
           PITCH_API_SEASON: ${{ secrets.PITCH_API_SEASON }}
         run: npm run matchday
+
+      - name: Keep schedule alive
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable matchday.yml --repo "${{ github.repository }}"

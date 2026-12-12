@@ -51,7 +51,10 @@ export default function MatchdayPage() {
     setPlayers((pl.players ?? []).filter((p: PlayerRow) => p.teamName).slice(0, 10));
     // Land on the newest gameweek instead of "last 7 days", which empties out
     // whenever the gap between matchdays is longer than a week.
-    if (!round && (md.availableRounds ?? []).length) setRound(md.availableRounds[0]);
+    if (!round) {
+      const latest = md.latestRound ?? md.availableRounds?.[0];
+      if (latest) setRound(latest);
+    }
     setLoading(false);
   }, [round]);
 

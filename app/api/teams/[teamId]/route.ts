@@ -5,6 +5,9 @@ import { COLLECTIONS } from '@/lib/collections';
 import { aggregateTeamPoints, applyCaptainMultiplier, getLatestScoringRules } from '@/lib/aggregation';
 import { round2 } from '@/lib/scoring';
 import type { PointsLedgerEntry, SquadEntry } from '@/lib/types';
+import { cachedJson } from '@/lib/http';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(_request: Request, context: { params: { teamId: string } }) {
   const teamId = context.params.teamId;
@@ -136,7 +139,7 @@ export async function GET(_request: Request, context: { params: { teamId: string
     });
   }
 
-  return NextResponse.json({
+  return cachedJson({
     team: {
       id: team._id.toString(),
       name: team.name,
