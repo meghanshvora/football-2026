@@ -3,8 +3,7 @@ import { getDb } from '@/lib/db';
 import { COLLECTIONS } from '@/lib/collections';
 import { round2 } from '@/lib/scoring';
 import { toObjectId } from '@/lib/object-id';
-import { isDomesticLeague } from '@/lib/eligibility';
-import { compareRoundsDesc, pickLatestRound } from '@/lib/rounds';
+import { orderMatchdaysNewestFirst, pickLatestRound } from '@/lib/rounds';
 import type {
   Fixture,
   Player,
@@ -126,7 +125,7 @@ export async function getMatchdayPoints(options?: { date?: string; round?: strin
 
   let fixtureFilter: Record<string, unknown>;
   if (round) {
-    fixtureFilter = { round };
+    fixtureFilter = { matchday: round };
   } else if (date) {
     fixtureFilter = {
       date: {
@@ -177,7 +176,7 @@ export async function getMatchdayPoints(options?: { date?: string; round?: strin
       id: f._id.toString(),
       league: f.league,
       date: f.date,
-      round: f.round ?? null,
+      round: f.matchday ?? null,
       status: f.status,
     })),
     teams: results
@@ -208,7 +207,7 @@ export async function getKeyFixtures(round?: string): Promise<KeyFixture[]> {
 
   const fixtures = await db
     .collection<Fixture>(COLLECTIONS.fixtures)
-    .find(round ? { round } : {})
+    .find(round ? { matchday: round } : {})
     .toArray();
   const fixtureIds = fixtures.map((f) => f._id);
   if (!fixtureIds.length) return [];
@@ -258,7 +257,7 @@ export async function getKeyFixtures(round?: string): Promise<KeyFixture[]> {
       .sort((a, b) => b.points - a.points);
     rows.push({
       fixtureId: fixture._id.toString(),
-      round: fixture.round ?? null,
+      round: fixture.matchday ?? null,
       league: fixture.league,
       match:
         home && away
@@ -276,29 +275,33 @@ export async function getKeyFixtures(round?: string): Promise<KeyFixture[]> {
 /** Distinct rounds that have at least one ingested fixture, newest first. */
 export async function getAvailableRounds(): Promise<string[]> {
   const db = await getDb();
-  const rounds = await db
+  const fixtures = await db
     .collection<Fixture>(COLLECTIONS.fixtures)
-    .distinct('round', { round: { $ne: null } });
-  return (rounds as string[]).filter(Boolean).sort(compareRoundsDesc);
+    .find({ matchday: { $ne: null } }, { projection: { matchday: 1, date: 1 } })
+    .toArray();
+  // League and Europe matchdays interleave in the order they were played.
+  return orderMatchdaysNewestFirst(fixtures.map((f) => ({ round: f.matchday, date: f.date })));
 }
 
-/**
- * The gameweek currently in play, judged by when the Premier League and La Liga
- * fixtures of each round were actually played — not by the biggest number (a
- * rescheduled round-23 game would win) nor by European rounds, whose numbering
- * runs on a different calendar from the domestic gameweeks.
- */
-/** Half a round of one league: enough that the gameweek column means something. */
-const MIN_FIXTURES_FOR_GAMEWEEK = 5;
+/** Enough games that the "this matchday" column means something. */
+const MIN_FIXTURES_FOR_MATCHDAY = 5;
 
+/**
+ * The matchday currently in play — League or Europe, whichever was played
+ * most recently — judged by when its fixtures kicked off, so a rescheduled
+ * game under a far-off round number cannot pose as the newest. A new matchday
+ * takes over once it has a handful of games in, not on its first fixture.
+ */
 export async function getLatestRound(): Promise<string | null> {
   const db = await getDb();
   const fixtures = await db
     .collection<Fixture>(COLLECTIONS.fixtures)
-    .find({ round: { $ne: null }, status: 'finished' }, { projection: { round: 1, date: 1, league: 1 } })
+    .find({ matchday: { $ne: null }, status: 'finished' }, { projection: { matchday: 1, date: 1 } })
     .toArray();
-  const domestic = fixtures.filter((f) => isDomesticLeague(f.league));
-  return pickLatestRound(domestic.length ? domestic : fixtures, MIN_FIXTURES_FOR_GAMEWEEK);
+  return pickLatestRound(
+    fixtures.map((f) => ({ round: f.matchday, date: f.date })),
+    MIN_FIXTURES_FOR_MATCHDAY
+  );
 }
 
 export interface PlayerScoreRow {
@@ -329,7 +332,7 @@ export async function getPlayerScores(options?: { round?: string }): Promise<Pla
   const db = await getDb();
   const { rules } = await getLatestScoringRules();
 
-  const fixtureFilter = options?.round ? { round: options.round } : {};
+  const fixtureFilter = options?.round ? { matchday: options.round } : {};
   const fixtures = await db.collection<Fixture>(COLLECTIONS.fixtures).find(fixtureFilter).toArray();
   const fixtureIds = fixtures.map((f) => f._id);
 
@@ -444,7 +447,7 @@ export async function getLeaderboardWithMovement(): Promise<{
 
   const fixtures = await db.collection<Fixture>(COLLECTIONS.fixtures).find({}).toArray();
   const latestFixtureIds = new Set(
-    fixtures.filter((f) => f.round === latestRound).map((f) => f._id.toString())
+    fixtures.filter((f) => f.matchday === latestRound).map((f) => f._id.toString())
   );
 
   const teams = await db.collection(COLLECTIONS.fantasyTeams).find({}).toArray();
@@ -570,7 +573,7 @@ export async function getPlayerDetail(playerId: string) {
 
     matches.push({
       fixtureId: entry.fixtureId.toString(),
-      round: fixture?.round ?? null,
+      round: fixture?.matchday ?? null,
       date: fixture?.date?.toISOString?.() ?? '',
       league: fixture?.league ?? '',
       match:
@@ -615,7 +618,7 @@ export async function getPlayerDetail(playerId: string) {
     });
   }
 
-  matches.sort((a, b) => (a.round ?? '').localeCompare(b.round ?? '') || a.date.localeCompare(b.date));
+  matches.sort((a, b) => a.date.localeCompare(b.date));
 
   const multiplier = squadEntry ? applyCaptainMultiplier(1, squadEntry, rules).multiplier : 1;
 
@@ -691,7 +694,7 @@ export async function getStandingsHistory(): Promise<StandingsHistory> {
   if (rounds.length === 0) return { rounds: [], teams: [], winners: [] };
 
   const fixtures = await db.collection<Fixture>(COLLECTIONS.fixtures).find({}).toArray();
-  const roundOfFixture = new Map(fixtures.map((f) => [f._id.toString(), f.round ?? null]));
+  const roundOfFixture = new Map(fixtures.map((f) => [f._id.toString(), f.matchday ?? null]));
 
   const teams = await db.collection(COLLECTIONS.fantasyTeams).find({}).toArray();
   const squad = await db
@@ -733,7 +736,10 @@ export async function getStandingsHistory(): Promise<StandingsHistory> {
       !top || r.perRound[i] > top.perRound[i] ? r : top
     );
     return { round, teamName: best.name, points: best.perRound[i] };
-  });
+  })
+    // A matchday nobody has scored in yet (its first game just played) has no
+    // winner — without this the first team in the list "wins" on 0.
+    .filter((w) => w.points > 0);
 
   // Present in finishing order so the legend matches the table above it.
   rows.sort(

@@ -60,6 +60,9 @@ export interface Fixture {
   awayGoals: number | null;
   status: 'scheduled' | 'finished' | 'postponed';
   round: string | null;
+  /** "L15" (League matchday 15) or "E7" (seventh European midweek). Derived
+   *  from round/date by refreshMatchdays; this is what the app groups by. */
+  matchday?: string | null;
   /** Pitch ID of the highest-rated player in the match, owned or not. Kept so a
    *  removed `motm` override in league-config.json can restore the auto pick. */
   motmPitchId: string | null;

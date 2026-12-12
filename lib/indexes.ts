@@ -19,6 +19,7 @@ export async function ensureIndexes(db: Db) {
     db.collection(COLLECTIONS.playerMatchStats).createIndex({ playerId: 1 }),
     db.collection(COLLECTIONS.fixtures).createIndex({ pitchId: 1 }, { unique: true }),
     db.collection(COLLECTIONS.fixtures).createIndex({ round: 1 }),
+    db.collection(COLLECTIONS.fixtures).createIndex({ matchday: 1 }),
     db.collection(COLLECTIONS.clubs).createIndex({ pitchId: 1 }, { unique: true }),
     db.collection(COLLECTIONS.players).createIndex({ pitchId: 1 }),
     db.collection(COLLECTIONS.squadEntries).createIndex({ teamId: 1, isActive: 1 }),

@@ -10,6 +10,7 @@ import AppShell from '@/components/AppShell';
 import StandingsHistory, { type History } from '@/components/StandingsHistory';
 import { Movement, PlayerName, PositionChip, TeamDot } from '@/components/Bits';
 import { teamColor } from '@/app/theme';
+import { formatMatchday, shortMatchday } from '@/lib/rounds';
 
 type Row = {
   teamId: string;
@@ -60,7 +61,7 @@ export default function HomePage() {
     <AppShell>
       <Box sx={{ mb: 4 }}>
         <Typography variant="overline" sx={{ color: 'primary.main' }}>
-          {latestRound ? `Through gameweek ${latestRound}` : 'Season standings'}
+          {latestRound ? `Through ${formatMatchday(latestRound)}` : 'Season standings'}
         </Typography>
         <Typography variant="h4" sx={{ mt: 0.5 }}>
           Standings
@@ -137,7 +138,7 @@ export default function HomePage() {
                     </Typography>
                     {latestRound && (
                       <Typography variant="caption" color="text.secondary">
-                        GW{latestRound}{' '}
+                        {shortMatchday(latestRound)}{' '}
                         <Box component="span" sx={{ color: 'primary.main', fontWeight: 700 }}>
                           +{row.gameweekPoints.toFixed(1)}
                         </Box>

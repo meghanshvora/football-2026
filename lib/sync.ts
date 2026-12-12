@@ -17,6 +17,7 @@ import { getLatestScoringRules } from '@/lib/aggregation';
 import { recordPlayersSeen } from '@/lib/player-index';
 import { getCompetitions } from '@/lib/competitions';
 import { normalizeRound } from '@/lib/rounds';
+import { refreshMatchdays } from '@/lib/matchdays';
 import { isDomesticLeague, markOutsideClub, clearOutsideClub } from '@/lib/eligibility';
 import type {
   Club,
@@ -427,6 +428,7 @@ export async function runSeasonSync(options?: {
   try {
     const [clubMap, playerByPitchId] = await Promise.all([getClubMap(), getPlayersByPitchId()]);
     const totals = await runBatched(candidates, clubMap, playerByPitchId, onProgress);
+    await refreshMatchdays(db);
     const success = totals.errors.length === 0;
     await closeSyncLog(logId, { ...totals, success });
     return { date: config.season, dryRun: false, ...totals, success };

@@ -9,6 +9,7 @@ import Typography from '@mui/material/Typography';
 import AppShell from '@/components/AppShell';
 import { CaptainChip, PlayerName, Points, PositionChip, TeamDot } from '@/components/Bits';
 import { teamColor } from '@/app/theme';
+import { formatMatchday } from '@/lib/rounds';
 
 type TeamDetail = {
   team: { id: string; name: string; owners: string[]; purseSpent: number; totalPoints: number };
@@ -159,7 +160,7 @@ export default function TeamPage({ params }: { params: { teamId: string } }) {
                     return (
                       <Box
                         key={m.fixtureId}
-                        title={`GW${m.round ?? '?'}: ${m.finalPoints.toFixed(1)}`}
+                        title={`${formatMatchday(m.round)}: ${m.finalPoints.toFixed(1)}`}
                         sx={{
                           width: 6,
                           height: h,

@@ -101,7 +101,7 @@ export async function GET(_request: Request, context: { params: { teamId: string
     existing.matchdays.push({
       fixtureId: entry.fixtureId.toString(),
       date: fixture?.date?.toISOString?.() ?? '',
-      round: fixture?.round ?? null,
+      round: fixture?.matchday ?? null,
       league: fixture?.league ?? '',
       match:
         home && away

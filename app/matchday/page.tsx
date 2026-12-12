@@ -12,6 +12,7 @@ import AppShell from '@/components/AppShell';
 import Chip from '@mui/material/Chip';
 import { PlayerName, PositionChip, TeamDot } from '@/components/Bits';
 import { teamColor } from '@/app/theme';
+import { formatMatchday } from '@/lib/rounds';
 
 type Team = { teamId: string; name: string; owners: string[]; points: number };
 type KeyFixture = {
@@ -81,13 +82,13 @@ export default function MatchdayPage() {
             {keyFixtures.length} scoring fixtures
           </Typography>
           <Typography variant="h4" sx={{ mt: 0.5 }}>
-            {round ? `Gameweek ${round}` : 'Recent form'}
+            {round ? formatMatchday(round) : 'Recent form'}
           </Typography>
         </Box>
         <TextField
           select
           size="small"
-          label="Gameweek"
+          label="Matchday"
           value={round}
           onChange={(e) => setRound(e.target.value)}
           sx={{ minWidth: 170 }}
@@ -95,7 +96,7 @@ export default function MatchdayPage() {
           <MenuItem value="">Last 7 days</MenuItem>
           {rounds.map((r) => (
             <MenuItem key={r} value={r}>
-              Gameweek {r}
+              {formatMatchday(r)}
             </MenuItem>
           ))}
         </TextField>
@@ -164,7 +165,7 @@ export default function MatchdayPage() {
           ))}
           {teams.length === 0 && (
             <Paper sx={{ p: 3 }}>
-              <Typography color="text.secondary">Nothing scored for this gameweek yet.</Typography>
+              <Typography color="text.secondary">Nothing scored for this matchday yet.</Typography>
             </Paper>
           )}
         </Box>
@@ -222,7 +223,7 @@ export default function MatchdayPage() {
         {keyFixtures.slice(0, 12).map((f) => (
           <Paper key={f.fixtureId} sx={{ p: { xs: 1.5, md: 2 } }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Chip label={`GW${f.round ?? '?'}`} size="small" sx={{ height: 20, fontSize: '0.62rem' }} />
+              <Chip label={formatMatchday(f.round)} size="small" sx={{ height: 20, fontSize: '0.62rem' }} />
               <Typography sx={{ fontWeight: 700, flex: 1, minWidth: 0 }} noWrap>
                 {f.match}
               </Typography>
@@ -262,7 +263,7 @@ export default function MatchdayPage() {
         ))}
         {keyFixtures.length === 0 && (
           <Paper sx={{ p: 3 }}>
-            <Typography color="text.secondary">No scoring fixtures for this gameweek yet.</Typography>
+            <Typography color="text.secondary">No scoring fixtures for this matchday yet.</Typography>
           </Paper>
         )}
       </Box>

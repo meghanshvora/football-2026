@@ -19,6 +19,7 @@ import Typography from '@mui/material/Typography';
 import AppShell from '@/components/AppShell';
 import { CaptainChip, PlayerName, Points, PositionChip, TeamDot } from '@/components/Bits';
 import { teamColor } from '@/app/theme';
+import { formatMatchday } from '@/lib/rounds';
 
 type PlayerRow = {
   playerId: string;
@@ -91,7 +92,7 @@ export default function PlayersPage() {
         <TextField
           select
           size="small"
-          label="Gameweek"
+          label="Matchday"
           value={round}
           onChange={(e) => setRound(e.target.value)}
           sx={{ flex: { xs: '1 1 45%', sm: '0 0 150px' } }}
@@ -99,7 +100,7 @@ export default function PlayersPage() {
           <MenuItem value="">Full season</MenuItem>
           {rounds.map((r) => (
             <MenuItem key={r} value={r}>
-              Gameweek {r}
+              {formatMatchday(r)}
             </MenuItem>
           ))}
         </TextField>
@@ -158,7 +159,7 @@ export default function PlayersPage() {
     <AppShell>
       <Box sx={{ mb: 2.5 }}>
         <Typography variant="overline" sx={{ color: 'primary.main' }}>
-          {round ? `Gameweek ${round}` : 'Full season'} · {filtered.length} players
+          {round ? formatMatchday(round) : 'Full season'} · {filtered.length} players
         </Typography>
         <Typography variant="h4" sx={{ mt: 0.5 }}>
           Players

@@ -12,7 +12,7 @@ const geistSans = localFont({
 
 export const metadata: Metadata = {
   title: LEAGUE_FULL_NAME,
-  description: 'Auction league standings, gameweek points and player scores',
+  description: 'Auction league standings, matchday points and player scores',
   appleWebApp: { capable: true, title: 'Golden Gavel', statusBarStyle: 'black-translucent' },
   formatDetection: { telephone: false },
 };

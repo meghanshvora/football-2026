@@ -10,6 +10,7 @@ import Typography from '@mui/material/Typography';
 import AppShell from '@/components/AppShell';
 import Collapse from '@mui/material/Collapse';
 import { BreakdownPills, CaptainChip, PlayerName, PositionChip } from '@/components/Bits';
+import { splitMatchday } from '@/lib/rounds';
 
 const STAT_LABELS: Record<string, string> = {
   goals: 'Goals',
@@ -257,7 +258,7 @@ export default function PlayerPage({ params }: { params: { playerId: string } })
       </Paper>
 
       <Typography variant="h6" sx={{ mb: 1.5 }}>
-        Gameweek by gameweek
+        Matchday by matchday
       </Typography>
 
       {matches.length === 0 ? (
@@ -286,10 +287,10 @@ export default function PlayerPage({ params }: { params: { playerId: string } })
                       borderColor: 'divider',
                     }}
                   >
-                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                      GW
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', whiteSpace: 'nowrap' }}>
+                      {splitMatchday(m.round).kind}
                     </Typography>
-                    <Typography sx={{ fontWeight: 800, lineHeight: 1 }}>{m.round ?? '?'}</Typography>
+                    <Typography sx={{ fontWeight: 800, lineHeight: 1 }}>{splitMatchday(m.round).number}</Typography>
                   </Box>
 
                   <Box sx={{ flex: 1, minWidth: 0 }}>

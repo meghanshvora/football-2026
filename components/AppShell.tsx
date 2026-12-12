@@ -13,7 +13,7 @@ import { LEAGUE_NAME, LEAGUE_SUBTITLE } from '@/lib/branding';
 
 const NAV = [
   { href: '/', label: 'Standings', icon: '🏆' },
-  { href: '/matchday', label: 'Gameweek', icon: '📅' },
+  { href: '/matchday', label: 'Matchday', icon: '📅' },
   { href: '/players', label: 'Players', icon: '👥' },
   { href: '/rules', label: 'Rules', icon: '📖' },
   { href: '/manage', label: 'Manage', icon: '⚙️' },

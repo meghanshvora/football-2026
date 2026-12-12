@@ -5,6 +5,7 @@ import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import { teamColor } from '@/app/theme';
 import { TeamDot } from '@/components/Bits';
+import { formatMatchday, shortMatchday } from '@/lib/rounds';
 
 export type History = {
   rounds: string[];
@@ -43,7 +44,7 @@ export default function StandingsHistory({ history }: { history: History }) {
         Season so far
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-        Cumulative points after each gameweek.
+        Cumulative points after each League and Europe matchday.
       </Typography>
 
       <Box sx={{ width: '100%' }}>
@@ -78,7 +79,7 @@ export default function StandingsHistory({ history }: { history: History }) {
 
           {rounds.map((r, i) => (
             <text key={r} x={x(i)} y={H - 8} textAnchor="middle" fill="#8c97a5" fontSize={11}>
-              GW{r}
+              {shortMatchday(r)}
             </text>
           ))}
 
@@ -117,7 +118,7 @@ export default function StandingsHistory({ history }: { history: History }) {
       </Box>
 
       <Typography variant="overline" color="text.secondary" sx={{ display: 'block', mt: 2.5, mb: 1 }}>
-        Gameweek winners
+        Matchday winners
       </Typography>
       <Box
         sx={{
@@ -138,7 +139,7 @@ export default function StandingsHistory({ history }: { history: History }) {
             }}
           >
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-              Gameweek {w.round}
+              {formatMatchday(w.round)}
             </Typography>
             <Typography
               variant="body2"
