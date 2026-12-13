@@ -5,8 +5,11 @@ name: Matchday
 # back-fill. Running the CLI here instead removes both limits.
 on:
   schedule:
-    # 05:00 IST (23:30 UTC) — once daily, after European evening kickoffs settle.
-    - cron: '30 23 * * *'
+    # Primary trigger is the Vercel cron (vercel.json -> /api/cron/matchday),
+    # which dispatches this workflow between 06:30 and 07:29 IST. GitHub delays
+    # scheduled runs by hours, so this is only a fallback: 09:47 IST (04:17 UTC).
+    # The concurrency group queues it behind the morning run rather than overlapping.
+    - cron: '17 4 * * *'
   workflow_dispatch:
 
 # Two runs must never force a back-fill over the same collections at once.
